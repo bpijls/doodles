@@ -18,7 +18,7 @@
  --desk:light-dark(#eef0f4,#0b0c14);--sheet:light-dark(#ffffff,#141626);--ink:light-dark(#14110f,#e9eaf2);
  --mute:light-dark(#5f6470,#9aa0b4);--grid:light-dark(#e8ebf0,#1f2236);--axis:light-dark(#a3a9b3,#4a5072);
  --line:light-dark(#dde0e6,#262a40);--soft:light-dark(#f4f5f8,#1b1e31);--acc:light-dark(#1d2bd8,#8b95ff);
- --onacc:light-dark(#ffffff,#0b0c14);--plot:light-dark(#ffffff,#10121f);
+ --onacc:light-dark(#ffffff,#0b0c14);--neg:light-dark(#d23a22,#ff7a62);--plot:light-dark(#ffffff,#10121f);
  --shadow:light-dark(0 1px 2px rgb(20 24 40/.06),0 0 0 transparent),light-dark(0 8px 24px rgb(20 24 40/.06),0 0 0 transparent)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -84,6 +84,16 @@ td input{width:6.5em;font:15px Inter,sans-serif;padding:6px 8px;border:1px solid
 [popover] p,[popover] li{color:color-mix(in srgb,var(--ink) 85%,var(--mute));margin:4px 0}[popover] ul{padding-left:18px;margin:6px 0}
 [popover] .close{position:absolute;top:14px;right:14px;width:30px;height:30px;padding:0;justify-content:center;border-radius:50%}
 kbd{font:500 12px Inter,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:var(--soft)}
+.fbody{display:flex;flex-wrap:wrap;gap:20px 32px;align-items:flex-start;margin-top:12px}
+.kbox{flex:none}
+.kgrid{display:grid;grid-template-columns:repeat(var(--n),48px);gap:4px;touch-action:none;user-select:none}
+.kc{width:48px;height:48px;padding:0;justify-content:center;border-radius:8px;font:600 15px Inter,sans-serif;font-variant-numeric:tabular-nums;border:1px solid var(--line);transition:background .12s}
+.khelp{margin:8px 0 0;font-size:12px;color:var(--mute)}
+.fctl{flex:1 1 360px;display:flex;flex-direction:column;gap:12px}
+.fctl .tools+.tools{margin-top:0}
+.lbl{font-size:13px;color:var(--mute);min-width:6.5em}
+.seg#kval button{min-width:40px;justify-content:center;font-variant-numeric:tabular-nums}
+output{font-variant-numeric:tabular-nums;min-width:3ch;color:var(--ink)}
 @media(max-width:880px){.grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.hide-s{display:none}td input{width:5em}.card{padding:12px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -118,7 +128,7 @@ kbd{font:500 12px Inter,sans-serif;border:1px solid var(--line);border-bottom-wi
   <div class="ch"><h2>Hough space</h2><span class="sub" id="hsub">y = w·x + b</span><button class="i" popovertarget="p-hough" aria-label="About the Hough space">i</button></div>
   <div class="fig"><canvas id="hc" aria-label="Hough space: click to add a point"></canvas></div>
   <div class="tools">
-   <label class="chip"><input type="checkbox" id="showacc" checked>Votes from paint</label>
+   <label class="chip"><input type="checkbox" id="showacc" checked>Votes</label><span class="count" id="vcount"></span>
    <button id="peak">Add strongest line</button>
   </div>
   <div class="read" id="hread"></div>
@@ -138,11 +148,54 @@ kbd{font:500 12px Inter,sans-serif;border:1px solid var(--line);border-bottom-wi
    <button id="clearpaint" class="ghost">Clear paint</button>
   </div>
   <div class="tools">
+   <div class="seg" role="group" aria-label="What the image space shows">
+    <button id="v-src" aria-pressed="true">Source</button>
+    <button id="v-flt" aria-pressed="false">Filtered</button>
+   </div>
    <label class="btn file">Image…<input type="file" id="file" accept="image/*"></label>
    <label class="range">Opacity <input type="range" id="alpha" min="0.1" max="1" step="0.05" value="0.7"></label>
    <button id="noimg" class="ghost" hidden>Remove image</button>
   </div>
   <div class="read" id="iread"></div>
+ </section>
+
+ <section class="card wide">
+  <div class="ch"><h2>Filter</h2><span class="sub" id="ksum"></span><button class="i" popovertarget="p-filter" aria-label="About the filter">i</button></div>
+  <div class="fbody">
+   <div class="kbox">
+    <div class="kgrid" id="kgrid" aria-label="Convolution kernel: click or drag to paint values"></div>
+    <p class="khelp">Click or drag to paint · scroll or ↑ ↓ to nudge</p>
+   </div>
+   <div class="fctl">
+    <div class="tools">
+     <span class="lbl">Paint value</span>
+     <div class="seg" id="kval" role="group" aria-label="Value to paint into the kernel">
+      <button data-v="-2" aria-pressed="false">−2</button><button data-v="-1" aria-pressed="false">−1</button><button data-v="0" aria-pressed="false">0</button><button data-v="1" aria-pressed="true">+1</button><button data-v="2" aria-pressed="false">+2</button>
+     </div>
+    </div>
+    <div class="tools">
+     <span class="lbl">Kernel</span>
+     <div class="seg" role="group" aria-label="Kernel size"><button id="k3" aria-pressed="true">3 × 3</button><button id="k5" aria-pressed="false">5 × 5</button></div>
+     <select id="kpre" aria-label="Kernel presets">
+      <option value="">Presets…</option>
+      <option value="vh">Vertical + horizontal lines</option>
+      <option value="v">Vertical lines</option>
+      <option value="h">Horizontal lines</option>
+      <option value="ve">Vertical edges (Sobel)</option>
+      <option value="he">Horizontal edges (Sobel)</option>
+      <option value="lap">Laplacian (all directions)</option>
+      <option value="blur">Box blur</option>
+      <option value="identity">Identity (no filter)</option>
+     </select>
+    </div>
+    <div class="tools">
+     <span class="lbl">Voting</span>
+     <label class="range">Threshold <input type="range" id="thr" min="0" max="0.95" step="0.01" value="0.3"><output id="thro">30%</output></label>
+     <label class="chip"><input type="checkbox" id="absr" checked>|response|</label>
+     <label class="chip"><input type="checkbox" id="inv" checked>Dark lines on light</label>
+    </div>
+   </div>
+  </div>
  </section>
 
  <section class="card wide">
@@ -169,7 +222,7 @@ kbd{font:500 12px Inter,sans-serif;border:1px solid var(--line);border-bottom-wi
  <h3>Patterns that carry over</h3>
  <p>Points stacked vertically (same <i>w</i>) give parallel lines. Points on one straight line here give lines that share one image point.</p>
  <h3>Votes</h3>
- <p>Painted pixels each add one vote along their curve. Votes pile up where many curves cross; the brightest spot is the line most pixels agree on. <b>Add strongest line</b> places a point there; click again for the next one.</p>
+ <p>Every pixel of the filtered image that passes the threshold adds votes along its curve, weighted by its strength. Votes pile up where many curves cross; the brightest spot is the line most pixels agree on. <b>Add strongest line</b> places a point there; click again for the next one.</p>
  <h3>Why θ and ρ?</h3>
  <p>Vertical lines have infinite slope, so (w, b) cannot show them. The angle of the line’s normal and its distance from the origin stay bounded, so every line fits. Image points then become sine curves.</p>
 </div>
@@ -177,13 +230,28 @@ kbd{font:500 12px Inter,sans-serif;border:1px solid var(--line);border-bottom-wi
 <div popover id="p-image"><button class="close ghost" popovertarget="p-image" popovertargetaction="hide" aria-label="Close">✕</button>
  <h2>Image space</h2>
  <h3>Paint and erase</h3>
- <p>Drag to paint over edges. Every painted pixel votes in the Hough space, so you can watch the transform happen. Thin brushes give sharper peaks.</p>
+ <p>Drag to paint ink into the source; it is filtered together with the image. With the identity kernel every painted pixel votes as it is. Thin brushes give sharper peaks.</p>
+ <h3>Source and Filtered</h3>
+ <p>Switch the view between what goes in (image and paint) and what comes out of the filter.</p>
  <h3>Pin</h3>
  <p>Hover to see the dashed dual of one image point: all lines through it. Click to pin it. Pin a few points on one line and their curves cross in one spot.</p>
  <h3>Background image</h3>
  <p>Paste, drop or choose an image to paint over its edges. It is scaled to fit and stays on your device.</p>
  <h3>Units</h3>
  <p>Both axes run from −10 to 10, whatever the image size.</p>
+</div>
+
+<div popover id="p-filter"><button class="close ghost" popovertarget="p-filter" popovertargetaction="hide" aria-label="Close">✕</button>
+ <h2>Filter</h2>
+ <p>Before voting, the source (your image plus anything you painted) is convolved with the kernel. Every output pixel is the sum of the kernel values times the source pixels under it, centred on that pixel.</p>
+ <h3>Painting a kernel</h3>
+ <p>Pick a paint value and click or drag over the cells. A column of +2 between columns of −1 lights up thin vertical lines and stays dark on flat areas, because the values add up to 0. Turn the pattern a quarter and it finds horizontal lines; add the two and it finds both.</p>
+ <h3>Voting</h3>
+ <p>The response is scaled so the strongest pixel is 100%. Every pixel at or above the threshold votes in the Hough space with its strength as weight. At 0% every pixel with any response votes.</p>
+ <h3>Options</h3>
+ <ul><li><b>|response|</b> counts negative responses too; off, only positive ones vote.</li>
+ <li><b>Dark lines on light</b> treats dark pixels as ink, as in a drawing on paper. Turn it off for bright lines on a dark background.</li>
+ <li><b>Filtered</b> (in the image space) shows the result; faint pixels are below the threshold.</li></ul>
 </div>
 
 <div popover id="p-lines"><button class="close ghost" popovertarget="p-lines" popovertargetaction="hide" aria-label="Close">✕</button>
@@ -200,7 +268,10 @@ const IV={x0:-10,x1:10,y0:-10,y1:10,sx:2,sy:2,lx:'x',ly:'y',snx:.5,sny:.5};
 const PAL_L=['#1d2bd8','#e0442b','#0f9d76','#c27c00','#9b3fc4','#0a8db0','#d0397f','#5f7a1c'];
 const PAL_D=['#8b95ff','#ff7a62','#3fd3a4','#f2b93b','#c98bf0','#4cc8ea','#ff79b4','#a9cc55'];
 const S={mode:'wb',pts:[],pins:[],sel:-1,hovH:null,hovI:null,drag:false,hist:[],ci:0,img:null,alpha:.7,click:'paint',brush:.3,painting:false,last:null};
-const N=250,CS=20/N,NA=200,paint=new Uint8Array(N*N),acc=new Int32Array(NA*NA);let painted=0,pDirty=true;
+const N=250,CS=20/N,NA=200,paint=new Uint8Array(N*N),acc=new Float32Array(NA*NA);let painted=0,pDirty=true;
+const imgG=new Float32Array(N*N),resp=new Float32Array(N*N),IR={on:false,i0:0,i1:-1,j0:0,j1:-1};let voters=0,rDirty=true,qp=0;
+const F={n:3,k:[0,0,0,0,1,0,0,0,0],val:1,thr:.3,abs:true,inv:true,view:'src'};
+const rc=document.createElement('canvas');rc.width=rc.height=N;const sc=document.createElement('canvas');sc.width=sc.height=N;
 const pc=document.createElement('canvas');pc.width=pc.height=N;const ac=document.createElement('canvas');ac.width=ac.height=NA;
 const $=id=>document.getElementById(id);
 const hc=$('hc'), ic=$('ic');
@@ -265,26 +336,52 @@ function dual(f,pt,color,w,dash){
 function dot(ctx,x,y,r,fill,ring){ctx.beginPath();ctx.arc(x,y,r,0,2*PI);ctx.fillStyle=fill;ctx.fill();
  if(ring){ctx.lineWidth=2;ctx.strokeStyle=ring;ctx.stroke()}}
 
-function vote(i,j,sg){const x=-10+(i+.5)*CS,y=-10+(j+.5)*CS,V=HV[S.mode],wb=S.mode==='wb';let pj=null;
+function vote(x,y,w){const V=HV[S.mode],wb=S.mode==='wb';let pj=null;
  for(let k=0;k<NA;k++){const h=V.x0+(k+.5)*(V.x1-V.x0)/NA,v=wb?y-x*h:x*Math.cos(h*D2R)+y*Math.sin(h*D2R);
   const jj=Math.floor((v-V.y0)/(V.y1-V.y0)*NA);let a=pj===null||pj===jj?jj:(jj>pj?pj+1:pj-1);
-  const lo=Math.max(0,Math.min(a,jj)),hi=Math.min(NA-1,Math.max(a,jj));for(let b=lo;b<=hi;b++)acc[b*NA+k]+=sg;pj=jj}}
-function recompute(){acc.fill(0);painted=0;for(let j=0;j<N;j++)for(let i=0;i<N;i++)if(paint[j*N+i]){painted++;vote(i,j,1)}pDirty=true}
+  const lo=Math.max(0,Math.min(a,jj)),hi=Math.min(NA-1,Math.max(a,jj));for(let b=lo;b<=hi;b++)acc[b*NA+k]+=w;pj=jj}}
+// image → darkness grid, placed like the drawn image (fit inside the square)
+function fitFrac(im){const m=Math.max(im.width,im.height);return{fw:im.width/m,fh:im.height/m}}
+function sampleImage(){IR.on=false;if(!S.img)return;const{fw,fh}=fitFrac(S.img),g=sc.getContext('2d',{willReadFrequently:true});
+ g.clearRect(0,0,N,N);const dx=N*(1-fw)/2,dy=N*(1-fh)/2;g.drawImage(S.img,dx,dy,N*fw,N*fh);const d=g.getImageData(0,0,N,N).data;
+ for(let r=0;r<N;r++)for(let i=0;i<N;i++){const o=(r*N+i)*4,a=d[o+3]/255,l=((.299*d[o]+.587*d[o+1]+.114*d[o+2])/255)*a+(1-a);
+  imgG[(N-1-r)*N+i]=F.inv?1-l:l}
+ Object.assign(IR,{on:true,i0:Math.ceil(dx),i1:Math.floor(dx+N*fw)-1,j0:Math.ceil(dy),j1:Math.floor(dy+N*fh)-1})}
+// convolution of (image ∪ paint) with the kernel, then every pixel at or above the threshold votes with its strength
+function process(){
+ const n=F.n,h=(n-1)/2,K=F.k,I=IR;let mx=0;
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+  const inI=I.on&&i>=I.i0&&i<=I.i1&&j>=I.j0&&j<=I.j1;let sum=0;
+  for(let ky=0;ky<n;ky++){const jj=j+h-ky;for(let kx=0;kx<n;kx++){const w=K[ky*n+kx];if(!w)continue;const ii=i+kx-h;
+   let v=0;if(ii>=0&&ii<N&&jj>=0&&jj<N&&paint[jj*N+ii])v=1;
+   if(v<1&&I.on){let ci=ii,cj=jj;if(inI){ci=ci<I.i0?I.i0:ci>I.i1?I.i1:ci;cj=cj<I.j0?I.j0:cj>I.j1?I.j1:cj}
+    if(ci>=I.i0&&ci<=I.i1&&cj>=I.j0&&cj<=I.j1){const g=imgG[cj*N+ci];if(g>v)v=g}}
+   sum+=w*v}}
+  const r=F.abs?Math.abs(sum):Math.max(sum,0);resp[j*N+i]=r;if(r>mx)mx=r}
+ acc.fill(0);voters=0;
+ if(mx>0)for(let k=0;k<N*N;k++){const r=resp[k]/mx;resp[k]=r;if(r>1e-6&&r>=F.thr){voters++;vote(-10+(k%N+.5)*CS,-10+(Math.floor(k/N)+.5)*CS,r)}}
+ rDirty=true}
+function recompute(){process()}
+function proc(){if(!qp)qp=requestAnimationFrame(()=>{qp=0;process();all()})}
 function dab(x,y,on){const r=S.brush,ci=(x+10)/CS-.5,cj=(y+10)/CS-.5,R=r/CS;
  for(let j=Math.max(0,Math.floor(cj-R));j<=Math.min(N-1,Math.ceil(cj+R));j++)for(let i=Math.max(0,Math.floor(ci-R));i<=Math.min(N-1,Math.ceil(ci+R));i++){
-  if((i-ci)**2+(j-cj)**2>R*R)continue;const k=j*N+i,v=on?1:0;if(paint[k]===v)continue;paint[k]=v;painted+=on?1:-1;vote(i,j,on?1:-1);pDirty=true}}
+  if((i-ci)**2+(j-cj)**2>R*R)continue;const k=j*N+i,v=on?1:0;if(paint[k]===v)continue;paint[k]=v;painted+=on?1:-1;pDirty=true}proc()}
 function stroke(a,b,on){const d=Math.hypot(b.x-a.x,b.y-a.y),n=Math.max(1,Math.ceil(d/(S.brush/2)));
  for(let s=1;s<=n;s++)dab(a.x+(b.x-a.x)*s/n,a.y+(b.y-a.y)*s/n,on)}
 function paintImg(){const g=pc.getContext('2d'),im=g.createImageData(N,N),c=dark()?[233,234,242]:[20,17,15];
  for(let r=0;r<N;r++)for(let i=0;i<N;i++){if(!paint[(N-1-r)*N+i])continue;const o=(r*N+i)*4;im.data[o]=c[0];im.data[o+1]=c[1];im.data[o+2]=c[2];im.data[o+3]=215}
  g.putImageData(im,0,0);pDirty=false}
+function respImg(){const g=rc.getContext('2d'),im=g.createImageData(N,N),c=dark()?[233,234,242]:[20,17,15];
+ for(let r=0;r<N;r++)for(let i=0;i<N;i++){const v=resp[(N-1-r)*N+i];if(v<=1e-6)continue;const o=(r*N+i)*4;
+  im.data[o]=c[0];im.data[o+1]=c[1];im.data[o+2]=c[2];im.data[o+3]=v>=F.thr?Math.round(70+185*v):Math.round(45*v)}
+ g.putImageData(im,0,0);rDirty=false}
 function accMax(){let m=0;for(let k=0;k<acc.length;k++)if(acc[k]>m)m=acc[k];return m}
 function accImg(m){const g=ac.getContext('2d'),im=g.createImageData(NA,NA),c=dark()?[139,149,255]:[29,43,216];
  for(let r=0;r<NA;r++)for(let k=0;k<NA;k++){const v=acc[(NA-1-r)*NA+k];if(v<=0)continue;const o=(r*NA+k)*4;
   im.data[o]=c[0];im.data[o+1]=c[1];im.data[o+2]=c[2];im.data[o+3]=Math.round(235*Math.sqrt(v/m))}
  g.putImageData(im,0,0)}
 function drawH(){
- const f=frame(hc,HV[S.mode]),{ctx,X,Y}=f,m=$('showacc').checked&&painted?accMax():0;
+ const f=frame(hc,HV[S.mode]),{ctx,X,Y}=f,m=$('showacc').checked&&voters?accMax():0;
  if(m)accImg(m);
  axes(f,m?(g=>g.ctx.drawImage(ac,g.P.l,g.P.t,g.pw,g.ph)):null);
  S.pins.forEach(pt=>dual(f,pt,css('--mute'),1.3));
@@ -297,8 +394,8 @@ function drawH(){
 function drawPaint(g){if(!painted)return;if(pDirty)paintImg();g.ctx.imageSmoothingEnabled=false;g.ctx.drawImage(pc,g.P.l,g.P.t,g.pw,g.ph);g.ctx.imageSmoothingEnabled=true}
 function drawI(){
  const f=frame(ic,IV),{ctx,X,Y}=f;
- axes(f,S.img?(g=>{const im=S.img,s=Math.min(g.pw/im.width,g.ph/im.height),w=im.width*s,h=im.height*s;
-  g.ctx.globalAlpha=S.alpha;g.ctx.drawImage(im,g.P.l+(g.pw-w)/2,g.P.t+(g.ph-h)/2,w,h);g.ctx.globalAlpha=1;drawPaint(g)}):drawPaint);
+ axes(f,F.view==='flt'?(g=>{if(rDirty)respImg();g.ctx.drawImage(rc,g.P.l,g.P.t,g.pw,g.ph)}):S.img?(g=>{const{fw,fh}=fitFrac(S.img);
+  g.ctx.globalAlpha=S.alpha;g.ctx.drawImage(S.img,g.P.l+g.pw*(1-fw)/2,g.P.t+g.ph*(1-fh)/2,g.pw*fw,g.ph*fh);g.ctx.globalAlpha=1;drawPaint(g)}):drawPaint);
  if(S.hovH&&!S.drag)imgLine(f,S.hovH,css('--acc'),1.5,[6,5]);
  S.pts.forEach((p,i)=>imgLine(f,p,p.c,i===S.sel?3.5:2));
  if($('inter').checked){ctx.strokeStyle=css('--ink');ctx.lineWidth=1.4;
@@ -323,7 +420,7 @@ function readouts(){
   if(off)h+=`<span class="n">${off} line${off>1?'s are':' is'} outside this view (vertical or too steep). Switch to θ, ρ to see ${off>1?'them':'it'}.</span>`}
  $('hread').innerHTML=h;
  const v=S.hovI;
- if(S.click!=='pin'){$('iread').innerHTML=(v?`<b>(x, y) = (${fmt(v.x,1)}, ${fmt(v.y,1)})</b>`:'')+`<span class="n">${painted?`${painted} painted pixel${painted>1?'s':''} voting in the Hough space.`:`${S.click==='erase'?'Nothing painted yet.':'Drag to paint over edges.'}${S.img?'':' Paste, drop or choose an image to paint over.'}`}</span>`;return}
+ if(S.click!=='pin'){$('iread').innerHTML=(v?`<b>(x, y) = (${fmt(v.x,1)}, ${fmt(v.y,1)})</b>`:'')+`<span class="n">${voters?`${voters.toLocaleString('en')} filtered pixel${voters>1?'s':''} voting in the Hough space${F.view==='flt'?'':' — switch to Filtered to see them'}.`:`${S.img||painted?'No pixels above the threshold.':'Drag to paint, or paste, drop or choose an image.'}`}</span>`;return}
  $('iread').innerHTML=v?`<b>(x, y) = (${fmt(v.x,1)}, ${fmt(v.y,1)})</b> → dual: ${S.mode==='wb'?`b = ${fmt(v.y,1)}${v.x<0?' + ':' − '}${fmt(Math.abs(v.x),1)}·w`:`ρ = ${fmt(v.x,1)}·cos θ + ${fmt(v.y,1)}·sin θ`}<span class="n">Dashed curve in Hough space: every line through this point. Click to pin it.</span>`
   :`<span class="n">${S.pts.length} line${S.pts.length===1?'':'s'}${S.pins.length?`, ${S.pins.length} pinned image point${S.pins.length>1?'s':''}`:''}. Hover here to see the dual in Hough space.</span>`;
 }
@@ -338,10 +435,10 @@ function table(){
    <td><input inputmode="decimal" data-i="${i}" data-k="b" value="${b.replace('−','-')}" ${wb&&!q?'disabled':''} aria-label="second parameter"></td>
    <td class="hide-s">${eqn(p)}</td><td><button class="x" data-del="${i}" aria-label="Remove line">Remove</button></td></tr>`}).join('')}</tbody></table></div>`;
 }
-function all(){drawH();drawI();readouts();if(!S.img)$('hint').hidden=painted>0}
+function all(){drawH();drawI();readouts();if(!S.img)$('hint').hidden=painted>0;$('vcount').textContent=voters?voters.toLocaleString('en')+' voting':''}
 function full(){all();table()}
 function push(){S.hist.push({s:JSON.stringify({pts:S.pts,pins:S.pins}),p:paint.slice()});if(S.hist.length>60)S.hist.shift()}
-function undo(){const h=S.hist.pop();if(!h)return;const o=JSON.parse(h.s);S.pts=o.pts;S.pins=o.pins;S.sel=-1;paint.set(h.p);recompute();full()}
+function undo(){const h=S.hist.pop();if(!h)return;const o=JSON.parse(h.s);S.pts=o.pts;S.pins=o.pins;S.sel=-1;paint.set(h.p);painted=h.p.reduce((a,b)=>a+b,0);pDirty=true;recompute();full()}
 function add(p){S.pts.push({t:p.t,r:p.r,c:col(S.ci++)})}
 
 function pos(cv,e,V){const f=frame(cv,V),r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
@@ -383,12 +480,12 @@ function setMode(m){S.mode=m;recompute();$('m-wb').setAttribute('aria-pressed',m
  $('hsub').textContent=m==='wb'?'y = w·x + b':'x·cos θ + y·sin θ = ρ';full()}
 $('m-wb').onclick=()=>setMode('wb');$('m-tr').onclick=()=>setMode('tr');
 $('snap').onchange=all;$('inter').onchange=all;
-$('undo').onclick=undo;$('clear').onclick=()=>{push();S.pts=[];S.pins=[];S.sel=-1;paint.fill(0);recompute();full()};
-$('clearpaint').onclick=()=>{push();paint.fill(0);recompute();all()};
+$('undo').onclick=undo;$('clear').onclick=()=>{push();S.pts=[];S.pins=[];S.sel=-1;paint.fill(0);painted=0;pDirty=true;recompute();full()};
+$('clearpaint').onclick=()=>{push();paint.fill(0);painted=0;pDirty=true;recompute();all()};
 $('showacc').onchange=all;
 $('brush').oninput=e=>{S.brush=+e.target.value;all()};
-$('peak').onclick=()=>{if(!painted)return;const V=HV[S.mode],near=S.pts.map(toH).filter(Boolean).map(h=>[Math.floor((h.x-V.x0)/(V.x1-V.x0)*NA),Math.floor((h.y-V.y0)/(V.y1-V.y0)*NA)]);
- let bi=-1,bv=0;for(let b=0;b<NA;b++)for(let k=0;k<NA;k++){const v=acc[b*NA+k];if(v<=bv)continue;if(near.some(([nk,nb])=>Math.abs(nk-k)<=5&&Math.abs(nb-b)<=5))continue;bv=v;bi=b*NA+k}
+$('peak').onclick=()=>{if(!voters)return;const V=HV[S.mode],near=S.pts.map(toH).filter(Boolean).map(h=>[Math.floor((h.x-V.x0)/(V.x1-V.x0)*NA),Math.floor((h.y-V.y0)/(V.y1-V.y0)*NA)]);
+ let bi=-1,bv=0;for(let b=0;b<NA;b++)for(let k=0;k<NA;k++){const v=acc[b*NA+k];if(v<=bv)continue;if(near.some(([nk,nb])=>Math.abs(nk-k)<=9&&Math.abs(nb-b)<=9))continue;bv=v;bi=b*NA+k}
  if(bi<0)return;const k=bi%NA,b=(bi-k)/NA;push();add(fromH(V.x0+(k+.5)*(V.x1-V.x0)/NA,V.y0+(b+.5)*(V.y1-V.y0)/NA));S.sel=S.pts.length-1;full()};
 
 const PRE={
@@ -403,11 +500,11 @@ $('preset').onchange=e=>{const k=e.target.value;e.target.value='';if(!PRE[k])ret
 function setClick(m){S.click=m;['paint','erase','pin'].forEach(k=>$('c-'+k).setAttribute('aria-pressed',m===k));all()}
 $('c-paint').onclick=()=>setClick('paint');$('c-erase').onclick=()=>setClick('erase');$('c-pin').onclick=()=>setClick('pin');
 function loadImg(file){if(!file||!/^image\//.test(file.type))return;const url=URL.createObjectURL(file),im=new Image();
- im.onload=()=>{if(S.imgUrl)URL.revokeObjectURL(S.imgUrl);S.img=im;S.imgUrl=url;$('hint').hidden=true;$('noimg').hidden=false;all()};
+ im.onload=()=>{if(S.imgUrl)URL.revokeObjectURL(S.imgUrl);S.img=im;S.imgUrl=url;$('hint').hidden=true;$('noimg').hidden=false;sampleImage();process();all()};
  im.onerror=()=>{URL.revokeObjectURL(url);$('hint').textContent='That file could not be read as an image';$('hint').hidden=false};im.src=url}
 $('file').onchange=e=>{loadImg(e.target.files[0]);e.target.value=''};
 $('alpha').oninput=e=>{S.alpha=+e.target.value;all()};
-$('noimg').onclick=()=>{if(S.imgUrl)URL.revokeObjectURL(S.imgUrl);S.img=null;S.imgUrl=null;$('noimg').hidden=true;
+$('noimg').onclick=()=>{if(S.imgUrl)URL.revokeObjectURL(S.imgUrl);S.img=null;S.imgUrl=null;IR.on=false;process();$('noimg').hidden=true;
  $('hint').textContent='Paste (Ctrl/⌘ + V) or drop an image here';$('hint').hidden=false;all()};
 document.addEventListener('paste',e=>{const it=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));
  if(it){e.preventDefault();loadImg(it.getAsFile())}});
@@ -421,9 +518,49 @@ document.addEventListener('keydown',e=>{const inInput=/INPUT|TEXTAREA/.test(docu
  else if((e.key==='Delete'||e.key==='Backspace')&&!inInput&&S.sel>=0){push();S.pts.splice(S.sel,1);S.sel=-1;full()}});
 
 const ro=new ResizeObserver(all);ro.observe(hc);ro.observe(ic);
-const mo=new MutationObserver(()=>{pDirty=true;full()});mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{pDirty=true;full()})}catch(_){}
+const mo=new MutationObserver(()=>{pDirty=rDirty=true;full()});mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{pDirty=rDirty=true;full()})}catch(_){}
 
+const KP={
+ identity:n=>emb(n,[0,0,0,0,1,0,0,0,0]),
+ vh:n=>n===3?[-2,1,-2,1,4,1,-2,1,-2]:sum(KP.v(5),KP.h(5)),
+ v:n=>n===3?[-1,2,-1,-1,2,-1,-1,2,-1]:Array.from({length:25},(_,k)=>[-1,-1,4,-1,-1][k%5]),
+ h:n=>tr(KP.v(n),n),
+ ve:n=>emb(n,[-1,0,1,-2,0,2,-1,0,1]),
+ he:n=>emb(n,[1,2,1,0,0,0,-1,-2,-1]),
+ lap:n=>emb(n,[0,-1,0,-1,4,-1,0,-1,0]),
+ blur:n=>Array(n*n).fill(1)};
+function emb(n,k3){if(n===3)return k3.slice();const o=Array(25).fill(0);for(let y=0;y<3;y++)for(let x=0;x<3;x++)o[(y+1)*5+x+1]=k3[y*3+x];return o}
+function tr(k,n){return k.map((_,i)=>k[(i%n)*n+Math.floor(i/n)])}
+function sum(a,b){return a.map((v,i)=>v+b[i])}
+const kg=$('kgrid');
+function kdraw(){const n=F.n,mx=Math.max(1,...F.k.map(Math.abs));kg.style.setProperty('--n',n);
+ kg.innerHTML=F.k.map((v,i)=>{const p=Math.round(12+60*Math.abs(v)/mx);
+  return`<button class="kc" data-k="${i}" aria-label="row ${Math.floor(i/n)+1}, column ${i%n+1}: ${v}" style="background:${v?`color-mix(in srgb,${v>0?'var(--acc)':'var(--neg)'} ${p}%,var(--sheet))`:'var(--sheet)'};${Math.abs(v)/mx>.55?'color:#fff':''}">${v<0?'−'+(-v):v}</button>`}).join('');
+ const t=F.k.reduce((a,b)=>a+b,0);$('ksum').textContent=`sum ${t<0?'−'+(-t):t}${t===0?' · ignores flat areas':''}`}
+function kset(i,v){if(F.k[i]===v)return;F.k[i]=v;kdraw();proc()}
+let kp=false;
+kg.addEventListener('pointerdown',e=>{const c=e.target.closest('.kc');if(!c)return;e.preventDefault();kp=true;kg.setPointerCapture(e.pointerId);kset(+c.dataset.k,F.val)});
+kg.addEventListener('pointermove',e=>{if(!kp)return;const c=document.elementFromPoint(e.clientX,e.clientY)?.closest('.kc');if(c)kset(+c.dataset.k,F.val)});
+kg.addEventListener('pointerup',()=>kp=false);kg.addEventListener('pointercancel',()=>kp=false);
+kg.addEventListener('keydown',e=>{const c=e.target.closest('.kc');if(!c)return;const i=+c.dataset.k;
+ if(e.key==='Enter'||e.key===' '){e.preventDefault();kset(i,F.val)}
+ else if(e.key==='+'||e.key==='='||e.key==='ArrowUp'){e.preventDefault();kset(i,F.k[i]+1)}
+ else if(e.key==='-'||e.key==='ArrowDown'){e.preventDefault();kset(i,F.k[i]-1)}
+ else if(e.key==='0'){kset(i,0)}else return;kg.querySelector(`[data-k="${i}"]`)?.focus()});
+kg.addEventListener('wheel',e=>{const c=e.target.closest('.kc');if(!c)return;e.preventDefault();const i=+c.dataset.k;kset(i,F.k[i]+(e.deltaY<0?1:-1))},{passive:false});
+document.querySelectorAll('#kval button').forEach(b=>b.onclick=()=>{F.val=+b.dataset.v;document.querySelectorAll('#kval button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+function setN(n){if(n===F.n)return;const o=F.k,on=F.n,h=(n-on)/2;const k=Array(n*n).fill(0);
+ for(let y=0;y<on;y++)for(let x=0;x<on;x++){const ny=y+h,nx=x+h;if(ny>=0&&ny<n&&nx>=0&&nx<n)k[ny*n+nx]=o[y*on+x]}
+ F.n=n;F.k=k;$('k3').setAttribute('aria-pressed',n===3);$('k5').setAttribute('aria-pressed',n===5);kdraw();proc()}
+$('k3').onclick=()=>setN(3);$('k5').onclick=()=>setN(5);
+$('kpre').onchange=e=>{const f=KP[e.target.value];e.target.value='';if(!f)return;F.k=f(F.n);kdraw();proc()};
+$('thr').oninput=e=>{F.thr=+e.target.value;$('thro').textContent=Math.round(F.thr*100)+'%';proc()};
+$('absr').onchange=e=>{F.abs=e.target.checked;proc()};
+$('inv').onchange=e=>{F.inv=e.target.checked;sampleImage();proc()};
+function setView(v){F.view=v;$('v-src').setAttribute('aria-pressed',v==='src');$('v-flt').setAttribute('aria-pressed',v==='flt');all()}
+$('v-src').onclick=()=>setView('src');$('v-flt').onclick=()=>setView('flt');
+kdraw();
 PRE.concurrent();S.sel=0;
 document.fonts&&document.fonts.ready.then(all);
 full();
