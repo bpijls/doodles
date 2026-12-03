@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hough Space Explorer</title>
+<meta name="description" content="Place points in Hough space and see their lines, or paint edges and watch the pixels vote. Weight/offset and angle/distance forms.">
+<meta name="keywords" content="maths, computer vision, hough transform, education">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@500;600&display=swap">
+<style>
+/* VOICE: a quiet instrument for a maths lesson; explanation waits behind (i).
+   IDEA: two sheets of graph paper on a desk: parameter space beside image space.
+   PICTURE: the two live plots, large, in matching cards; colour ties each dot to its line.
+   COLOUR and TYPE: soft grey desk, white sheets, ink #14110f, ultramarine accent; night #0b0c14. Spectral + Inter.
+   LAYOUT: slim top bar with title and global controls; two plot cards; a lines card under them. */
+:root{color-scheme:light dark;
+ --desk:light-dark(#eef0f4,#0b0c14);--sheet:light-dark(#ffffff,#141626);--ink:light-dark(#14110f,#e9eaf2);
+ --mute:light-dark(#5f6470,#9aa0b4);--grid:light-dark(#e8ebf0,#1f2236);--axis:light-dark(#a3a9b3,#4a5072);
+ --line:light-dark(#dde0e6,#262a40);--soft:light-dark(#f4f5f8,#1b1e31);--acc:light-dark(#1d2bd8,#8b95ff);
+ --onacc:light-dark(#ffffff,#0b0c14);--plot:light-dark(#ffffff,#10121f);
+ --shadow:light-dark(0 1px 2px rgb(20 24 40/.06),0 0 0 transparent),light-dark(0 8px 24px rgb(20 24 40/.06),0 0 0 transparent)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--desk);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Spectral,Georgia,serif;font-weight:600;line-height:1.1;margin:0}
+h1{font-size:clamp(24px,3vw,32px)}h2{font-size:20px}
+.wrap{max-width:1320px;margin:0 auto;padding:clamp(14px,2.5vw,28px) max(3vw,14px) 40px}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;margin-bottom:16px}
+.brand{display:flex;align-items:center;gap:10px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+button,select,.btn{font:500 14px Inter,sans-serif;height:38px;padding:0 13px;border:1px solid var(--line);border-radius:9px;
+ background:var(--sheet);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:border-color .15s,background .15s}
+button:hover,select:hover,.btn:hover{border-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+select{padding-right:30px;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);
+ background-position:calc(100% - 16px) 16px,calc(100% - 11px) 16px;background-size:5px 5px;background-repeat:no-repeat}
+.seg{display:inline-flex;padding:3px;gap:2px;background:var(--soft);border:1px solid var(--line);border-radius:11px}
+.seg button{height:32px;border:0;background:transparent;border-radius:8px;padding:0 11px}
+.seg button[aria-pressed=true]{background:var(--sheet);box-shadow:0 1px 3px rgb(0 0 0/.12);color:var(--acc);font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:999px;cursor:pointer;font-size:14px;font-weight:500;background:var(--sheet);user-select:none}
+.chip input{position:absolute;opacity:0;width:1px;height:1px}
+.chip::before{content:"";width:14px;height:14px;border-radius:4px;border:1.5px solid var(--axis);transition:.15s}
+.chip:has(input:checked){border-color:color-mix(in srgb,var(--acc) 45%,var(--line));color:var(--acc)}
+.chip:has(input:checked)::before{background:var(--acc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 7.2l2.6 2.6L11 4.4' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E") center/12px no-repeat;border-color:var(--acc)}
+.chip:has(input:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
+.ghost{background:transparent;border-color:transparent;color:var(--mute)}.ghost:hover{color:var(--ink);background:var(--soft)}
+.i{width:26px;height:26px;padding:0;border-radius:50%;justify-content:center;font:italic 600 14px Spectral,Georgia,serif;color:var(--mute);background:var(--soft);border-color:var(--line)}
+.i:hover{color:var(--acc)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.card{background:var(--sheet);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:16px}
+.card.wide{grid-column:1/-1}
+.ch{display:flex;align-items:center;gap:10px;min-height:28px}
+.ch .sub{color:var(--mute);font-size:13px;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fig{position:relative;aspect-ratio:1/1;margin:12px 0;border-radius:10px;overflow:hidden;background:var(--plot);box-shadow:inset 0 0 0 1px var(--line);touch-action:none}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+#hc{cursor:crosshair}#ic{cursor:crosshair}
+.fig.over{box-shadow:inset 0 0 0 3px var(--acc)}
+.hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;color:var(--mute);font-size:13px;text-align:center;background:var(--sheet);padding:8px 12px;border-radius:9px;box-shadow:var(--shadow);border:1px solid var(--line)}
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.tools+.tools{margin-top:8px}
+.sep{flex:1}
+.range{display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--mute);height:38px}
+.range input{width:96px;accent-color:var(--acc)}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.file:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+.read{min-height:42px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
+.read b{font-weight:600}.read .n{color:var(--mute);font-size:13px;display:block}
+.count{font:500 12px Inter,sans-serif;color:var(--mute);background:var(--soft);border-radius:999px;padding:2px 9px;margin-right:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:8px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+th{font-weight:500;font-size:12px;color:var(--mute)}
+td input{width:6.5em;font:15px Inter,sans-serif;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--plot);color:var(--ink);text-align:right}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:middle;box-shadow:0 0 0 2px var(--sheet),0 0 0 3px var(--line)}
+.x{height:30px;padding:0 9px;font-size:13px}
+.empty{color:var(--mute);margin:8px 0 2px;font-size:14px}
+.scroll{overflow-x:auto}
+[popover]{max-width:min(560px,calc(100vw - 32px));max-height:min(80vh,720px);overflow:auto;border:1px solid var(--line);border-radius:16px;padding:22px 24px 18px;
+ background:var(--sheet);color:var(--ink);box-shadow:0 24px 64px rgb(0 0 0/.25)}
+[popover]::backdrop{background:rgb(10 12 24/.35)}
+[popover] h2{margin-bottom:6px;padding-right:30px}[popover] h3{font:600 14px Inter,sans-serif;margin:16px 0 2px}
+[popover] p,[popover] li{color:color-mix(in srgb,var(--ink) 85%,var(--mute));margin:4px 0}[popover] ul{padding-left:18px;margin:6px 0}
+[popover] .close{position:absolute;top:14px;right:14px;width:30px;height:30px;padding:0;justify-content:center;border-radius:50%}
+kbd{font:500 12px Inter,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:var(--soft)}
+@media(max-width:880px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.hide-s{display:none}td input{width:5em}.card{padding:12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+ <div class="brand"><h1>Hough space explorer</h1><button class="i" popovertarget="p-about" aria-label="About this tool">i</button></div>
+ <div class="row">
+  <div class="seg" role="group" aria-label="Parameterisation">
+   <button id="m-wb" aria-pressed="true">w, b</button>
+   <button id="m-tr" aria-pressed="false">θ, ρ</button>
+  </div>
+  <label class="chip"><input type="checkbox" id="snap" checked>Snap</label>
+  <label class="chip"><input type="checkbox" id="inter" checked>Intersections</label>
+  <select id="preset" aria-label="Load an example">
+   <option value="">Examples…</option>
+   <option value="parallel">Parallel lines</option>
+   <option value="concurrent">Lines through one point</option>
+   <option value="square">A square (incl. vertical)</option>
+   <option value="random">Random lines</option>
+   <option value="vote">Image points on a line</option>
+  </select>
+  <button id="undo" class="ghost" title="Undo (Ctrl/⌘ + Z)">↶ Undo</button>
+  <button id="clear" class="ghost">Clear all</button>
+ </div>
+</header>
+
+<main class="grid">
+ <section class="card">
+  <div class="ch"><h2>Hough space</h2><span class="sub" id="hsub">y = w·x + b</span><button class="i" popovertarget="p-hough" aria-label="About the Hough space">i</button></div>
+  <div class="fig"><canvas id="hc" aria-label="Hough space: click to add a point"></canvas></div>
+  <div class="tools">
+   <label class="chip"><input type="checkbox" id="showacc" checked>Votes from paint</label>
+   <button id="peak">Add strongest line</button>
+  </div>
+  <div class="read" id="hread"></div>
+ </section>
+
+ <section class="card">
+  <div class="ch"><h2>Image space</h2><span class="sub">x, y</span><button class="i" popovertarget="p-image" aria-label="About the image space">i</button></div>
+  <div class="fig" id="ifig"><canvas id="ic" aria-label="Image space: lines for each Hough point"></canvas><div class="hint" id="hint">Paste (Ctrl/⌘ + V) or drop an image here</div></div>
+  <div class="tools">
+   <div class="seg" role="group" aria-label="Tool in image space">
+    <button id="c-paint" aria-pressed="true">Paint</button>
+    <button id="c-erase" aria-pressed="false">Erase</button>
+    <button id="c-pin" aria-pressed="false">Pin</button>
+   </div>
+   <label class="range">Brush <input type="range" id="brush" min="0.1" max="1.2" step="0.05" value="0.3"></label>
+   <span class="sep"></span>
+   <button id="clearpaint" class="ghost">Clear paint</button>
+  </div>
+  <div class="tools">
+   <label class="btn file">Image…<input type="file" id="file" accept="image/*"></label>
+   <label class="range">Opacity <input type="range" id="alpha" min="0.1" max="1" step="0.05" value="0.7"></label>
+   <button id="noimg" class="ghost" hidden>Remove image</button>
+  </div>
+  <div class="read" id="iread"></div>
+ </section>
+
+ <section class="card wide">
+  <div class="ch"><h2>Lines</h2><span class="count" id="lcount">0</span><button class="i" popovertarget="p-lines" aria-label="About the lines table">i</button></div>
+  <div id="tbl"></div>
+ </section>
+</main>
+</div>
+
+<div popover id="p-about"><button class="close ghost" popovertarget="p-about" popovertargetaction="hide" aria-label="Close">✕</button>
+ <h2>About this tool</h2>
+ <p>Every point in the Hough space stands for one whole line in the image space. Every point in the image space stands for a whole curve of lines in the Hough space. This tool lets you play with both directions.</p>
+ <h3>Two ways to describe a line</h3>
+ <p><b>w, b</b> — weight and offset: <i>y = w·x + b</i>. <b>θ, ρ</b> — angle and distance: <i>x·cos θ + y·sin θ = ρ</i>. Switching converts your lines.</p>
+ <h3>Shortcuts</h3>
+ <ul><li><kbd>Ctrl/⌘</kbd> + <kbd>Z</kbd> undo</li><li><kbd>Delete</kbd> remove the selected line</li><li><kbd>Shift</kbd> + click a Hough point to remove it</li><li><kbd>Ctrl/⌘</kbd> + <kbd>V</kbd> paste an image into the image space</li></ul>
+</div>
+
+<div popover id="p-hough"><button class="close ghost" popovertarget="p-hough" popovertargetaction="hide" aria-label="Close">✕</button>
+ <h2>Hough space</h2>
+ <p>Click to place a point; drag to move it. Its line appears in the image space in the same colour. Hover to preview.</p>
+ <h3>One point ↔ one line</h3>
+ <p>In <i>y = w·x + b</i> the weight <i>w</i> sets how steep the line is and the offset <i>b</i> where it crosses the y-axis. The pair (w, b) is one point, and that point describes the whole line.</p>
+ <h3>Patterns that carry over</h3>
+ <p>Points stacked vertically (same <i>w</i>) give parallel lines. Points on one straight line here give lines that share one image point.</p>
+ <h3>Votes</h3>
+ <p>Painted pixels each add one vote along their curve. Votes pile up where many curves cross; the brightest spot is the line most pixels agree on. <b>Add strongest line</b> places a point there; click again for the next one.</p>
+ <h3>Why θ and ρ?</h3>
+ <p>Vertical lines have infinite slope, so (w, b) cannot show them. The angle of the line’s normal and its distance from the origin stay bounded, so every line fits. Image points then become sine curves.</p>
+</div>
+
+<div popover id="p-image"><button class="close ghost" popovertarget="p-image" popovertargetaction="hide" aria-label="Close">✕</button>
+ <h2>Image space</h2>
+ <h3>Paint and erase</h3>
+ <p>Drag to paint over edges. Every painted pixel votes in the Hough space, so you can watch the transform happen. Thin brushes give sharper peaks.</p>
+ <h3>Pin</h3>
+ <p>Hover to see the dashed dual of one image point: all lines through it. Click to pin it. Pin a few points on one line and their curves cross in one spot.</p>
+ <h3>Background image</h3>
+ <p>Paste, drop or choose an image to paint over its edges. It is scaled to fit and stays on your device.</p>
+ <h3>Units</h3>
+ <p>Both axes run from −10 to 10, whatever the image size.</p>
+</div>
+
+<div popover id="p-lines"><button class="close ghost" popovertarget="p-lines" popovertargetaction="hide" aria-label="Close">✕</button>
+ <h2>Lines</h2>
+ <p>Each row is one Hough point. Type exact values to move it; the columns follow the chosen form (w, b or θ, ρ). In the w, b form vertical lines cannot be edited, because their slope is infinite.</p>
+</div>
+
+<script>
+{
+const PI=Math.PI, D2R=PI/180;
+const HV={wb:{x0:-7,x1:7,y0:-10,y1:10,sx:1,sy:2,lx:'w (weight)',ly:'b (offset)',snx:.25,sny:.5},
+          tr:{x0:0,x1:180,y0:-15,y1:15,sx:30,sy:5,lx:'θ (degrees)',ly:'ρ',snx:5,sny:.5}};
+const IV={x0:-10,x1:10,y0:-10,y1:10,sx:2,sy:2,lx:'x',ly:'y',snx:.5,sny:.5};
+const PAL_L=['#1d2bd8','#e0442b','#0f9d76','#c27c00','#9b3fc4','#0a8db0','#d0397f','#5f7a1c'];
+const PAL_D=['#8b95ff','#ff7a62','#3fd3a4','#f2b93b','#c98bf0','#4cc8ea','#ff79b4','#a9cc55'];
+const S={mode:'wb',pts:[],pins:[],sel:-1,hovH:null,hovI:null,drag:false,hist:[],ci:0,img:null,alpha:.7,click:'paint',brush:.3,painting:false,last:null};
+const N=250,CS=20/N,NA=200,paint=new Uint8Array(N*N),acc=new Int32Array(NA*NA);let painted=0,pDirty=true;
+const pc=document.createElement('canvas');pc.width=pc.height=N;const ac=document.createElement('canvas');ac.width=ac.height=NA;
+const $=id=>document.getElementById(id);
+const hc=$('hc'), ic=$('ic');
+
+function norm(t,r){while(t<0){t+=PI;r=-r}while(t>=PI-1e-12){t-=PI;r=-r}return{t,r}}
+function fromWB(w,b){const s=Math.hypot(w,1);return{t:Math.atan2(1,-w),r:b/s}}
+function toWB(p){const s=Math.sin(p.t);if(Math.abs(s)<1e-9)return null;return{w:-Math.cos(p.t)/s,b:p.r/s}}
+function toH(p){if(S.mode==='tr')return{x:p.t/D2R,y:p.r};const q=toWB(p);return q&&{x:q.w,y:q.b}}
+function fromH(x,y){return S.mode==='wb'?fromWB(x,y):norm(x*D2R,y)}
+const snapv=(v,s)=>$('snap').checked?Math.round(v/s)*s:v;
+const fmt=(v,d=2)=>{if(!isFinite(v))return'—';let s=(+v.toFixed(d)).toString();if(s==='-0')s='0';return s.replace('-','−')};
+const sgn=v=>v<0?' − '+fmt(-v):' + '+fmt(v);
+function eqn(p){const q=toWB(p);if(!q||Math.abs(q.w)>1e4)return'x = '+fmt(p.r/Math.cos(p.t));return'y = '+fmt(q.w)+'·x'+sgn(q.b)}
+function dark(){const c=getComputedStyle(document.body).backgroundColor.match(/\d+/g);return c&&(+c[0]+ +c[1]+ +c[2])<300}
+const col=i=>(dark()?PAL_D:PAL_L)[i%8];
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
+const css=n=>{probe.style.color=`var(${n})`;return getComputedStyle(probe).color};
+
+function frame(cv,V){
+ const W=cv.clientWidth,H=cv.clientHeight,d=devicePixelRatio||1;
+ if(cv.width!==Math.round(W*d)||cv.height!==Math.round(H*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d)}
+ const ctx=cv.getContext('2d');ctx.setTransform(d,0,0,d,0,0);
+ const P={l:42,r:12,t:12,b:38},pw=W-P.l-P.r,ph=H-P.t-P.b;
+ return{ctx,W,H,P,pw,ph,V,X:x=>P.l+(x-V.x0)/(V.x1-V.x0)*pw,Y:y=>P.t+(1-(y-V.y0)/(V.y1-V.y0))*ph,
+  ix:px=>V.x0+(px-P.l)/pw*(V.x1-V.x0),iy:py=>V.y0+(1-(py-P.t)/ph)*(V.y1-V.y0)};
+}
+function axes(f,bg){
+ const{ctx,W,H,P,pw,ph,V,X,Y}=f;ctx.clearRect(0,0,W,H);
+ if(bg){ctx.save();ctx.beginPath();ctx.rect(P.l,P.t,pw,ph);ctx.clip();bg(f);ctx.restore()}
+ const small=pw<300;ctx.font='12px Inter,sans-serif';ctx.lineWidth=1;
+ const xs=[],ys=[];
+ for(let v=Math.ceil(V.x0/V.sx)*V.sx;v<=V.x1+1e-9;v+=V.sx)xs.push(+v.toFixed(6));
+ for(let v=Math.ceil(V.y0/V.sy)*V.sy;v<=V.y1+1e-9;v+=V.sy)ys.push(+v.toFixed(6));
+ ctx.strokeStyle=css('--grid');ctx.beginPath();
+ xs.forEach(v=>{ctx.moveTo(X(v)+.5,P.t);ctx.lineTo(X(v)+.5,P.t+ph)});
+ ys.forEach(v=>{ctx.moveTo(P.l,Y(v)+.5);ctx.lineTo(P.l+pw,Y(v)+.5)});ctx.stroke();
+ ctx.strokeStyle=css('--axis');ctx.beginPath();
+ if(V.x0<=0&&V.x1>=0){ctx.moveTo(X(0)+.5,P.t);ctx.lineTo(X(0)+.5,P.t+ph)}
+ if(V.y0<=0&&V.y1>=0){ctx.moveTo(P.l,Y(0)+.5);ctx.lineTo(P.l+pw,Y(0)+.5)}
+ ctx.rect(P.l+.5,P.t+.5,pw,ph);ctx.stroke();
+ ctx.fillStyle=css('--mute');ctx.textAlign='center';ctx.textBaseline='top';
+ xs.forEach((v,i)=>{if(small&&i%2)return;ctx.fillText(fmt(v,1),X(v),P.t+ph+4)});
+ ctx.textAlign='right';ctx.textBaseline='middle';
+ ys.forEach((v,i)=>{if(small&&i%2)return;ctx.fillText(fmt(v,1),P.l-5,Y(v))});
+ ctx.textAlign='right';ctx.textBaseline='bottom';ctx.fillStyle=css('--ink');ctx.font='600 12px Inter,sans-serif';
+ ctx.fillText(V.lx,P.l+pw,H-3);
+ ctx.save();ctx.translate(12,P.t);ctx.rotate(-PI/2);ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillText(V.ly,0,0);ctx.restore();
+ ctx.save();ctx.beginPath();ctx.rect(P.l,P.t,pw,ph);ctx.clip();
+}
+function imgLine(f,p,color,w,dash){
+ const{ctx,X,Y}=f,c=Math.cos(p.t),s=Math.sin(p.t),x0=p.r*c,y0=p.r*s;
+ ctx.strokeStyle=color;ctx.lineWidth=w;ctx.setLineDash(dash||[]);ctx.beginPath();
+ ctx.moveTo(X(x0+40*s),Y(y0-40*c));ctx.lineTo(X(x0-40*s),Y(y0+40*c));ctx.stroke();ctx.setLineDash([]);
+}
+function dual(f,pt,color,w,dash){
+ const{ctx,X,Y,V}=f;ctx.strokeStyle=color;ctx.lineWidth=w;ctx.setLineDash(dash||[]);ctx.beginPath();
+ for(let i=0;i<=240;i++){const h=V.x0+(V.x1-V.x0)*i/240;
+  const v=S.mode==='wb'?pt.y-pt.x*h:pt.x*Math.cos(h*D2R)+pt.y*Math.sin(h*D2R);
+  i?ctx.lineTo(X(h),Y(v)):ctx.moveTo(X(h),Y(v))}
+ ctx.stroke();ctx.setLineDash([]);
+}
+function dot(ctx,x,y,r,fill,ring){ctx.beginPath();ctx.arc(x,y,r,0,2*PI);ctx.fillStyle=fill;ctx.fill();
+ if(ring){ctx.lineWidth=2;ctx.strokeStyle=ring;ctx.stroke()}}
+
+function vote(i,j,sg){const x=-10+(i+.5)*CS,y=-10+(j+.5)*CS,V=HV[S.mode],wb=S.mode==='wb';let pj=null;
+ for(let k=0;k<NA;k++){const h=V.x0+(k+.5)*(V.x1-V.x0)/NA,v=wb?y-x*h:x*Math.cos(h*D2R)+y*Math.sin(h*D2R);
+  const jj=Math.floor((v-V.y0)/(V.y1-V.y0)*NA);let a=pj===null||pj===jj?jj:(jj>pj?pj+1:pj-1);
+  const lo=Math.max(0,Math.min(a,jj)),hi=Math.min(NA-1,Math.max(a,jj));for(let b=lo;b<=hi;b++)acc[b*NA+k]+=sg;pj=jj}}
+function recompute(){acc.fill(0);painted=0;for(let j=0;j<N;j++)for(let i=0;i<N;i++)if(paint[j*N+i]){painted++;vote(i,j,1)}pDirty=true}
+function dab(x,y,on){const r=S.brush,ci=(x+10)/CS-.5,cj=(y+10)/CS-.5,R=r/CS;
+ for(let j=Math.max(0,Math.floor(cj-R));j<=Math.min(N-1,Math.ceil(cj+R));j++)for(let i=Math.max(0,Math.floor(ci-R));i<=Math.min(N-1,Math.ceil(ci+R));i++){
+  if((i-ci)**2+(j-cj)**2>R*R)continue;const k=j*N+i,v=on?1:0;if(paint[k]===v)continue;paint[k]=v;painted+=on?1:-1;vote(i,j,on?1:-1);pDirty=true}}
+function stroke(a,b,on){const d=Math.hypot(b.x-a.x,b.y-a.y),n=Math.max(1,Math.ceil(d/(S.brush/2)));
+ for(let s=1;s<=n;s++)dab(a.x+(b.x-a.x)*s/n,a.y+(b.y-a.y)*s/n,on)}
+function paintImg(){const g=pc.getContext('2d'),im=g.createImageData(N,N),c=dark()?[233,234,242]:[20,17,15];
+ for(let r=0;r<N;r++)for(let i=0;i<N;i++){if(!paint[(N-1-r)*N+i])continue;const o=(r*N+i)*4;im.data[o]=c[0];im.data[o+1]=c[1];im.data[o+2]=c[2];im.data[o+3]=215}
+ g.putImageData(im,0,0);pDirty=false}
+function accMax(){let m=0;for(let k=0;k<acc.length;k++)if(acc[k]>m)m=acc[k];return m}
+function accImg(m){const g=ac.getContext('2d'),im=g.createImageData(NA,NA),c=dark()?[139,149,255]:[29,43,216];
+ for(let r=0;r<NA;r++)for(let k=0;k<NA;k++){const v=acc[(NA-1-r)*NA+k];if(v<=0)continue;const o=(r*NA+k)*4;
+  im.data[o]=c[0];im.data[o+1]=c[1];im.data[o+2]=c[2];im.data[o+3]=Math.round(235*Math.sqrt(v/m))}
+ g.putImageData(im,0,0)}
+function drawH(){
+ const f=frame(hc,HV[S.mode]),{ctx,X,Y}=f,m=$('showacc').checked&&painted?accMax():0;
+ if(m)accImg(m);
+ axes(f,m?(g=>g.ctx.drawImage(ac,g.P.l,g.P.t,g.pw,g.ph)):null);
+ S.pins.forEach(pt=>dual(f,pt,css('--mute'),1.3));
+ if(S.hovI&&S.click==='pin')dual(f,S.hovI,css('--acc'),2,[6,5]);
+ S.pts.forEach((p,i)=>{const h=toH(p);if(!h)return;
+  const sel=i===S.sel;dot(ctx,X(h.x),Y(h.y),sel?8:6,p.c,sel?css('--ink'):css('--plot'))});
+ if(S.hovH&&!S.drag){const h=toH(S.hovH);if(h){ctx.globalAlpha=.5;dot(ctx,X(h.x),Y(h.y),6,css('--acc'));ctx.globalAlpha=1}}
+ ctx.restore();
+}
+function drawPaint(g){if(!painted)return;if(pDirty)paintImg();g.ctx.imageSmoothingEnabled=false;g.ctx.drawImage(pc,g.P.l,g.P.t,g.pw,g.ph);g.ctx.imageSmoothingEnabled=true}
+function drawI(){
+ const f=frame(ic,IV),{ctx,X,Y}=f;
+ axes(f,S.img?(g=>{const im=S.img,s=Math.min(g.pw/im.width,g.ph/im.height),w=im.width*s,h=im.height*s;
+  g.ctx.globalAlpha=S.alpha;g.ctx.drawImage(im,g.P.l+(g.pw-w)/2,g.P.t+(g.ph-h)/2,w,h);g.ctx.globalAlpha=1;drawPaint(g)}):drawPaint);
+ if(S.hovH&&!S.drag)imgLine(f,S.hovH,css('--acc'),1.5,[6,5]);
+ S.pts.forEach((p,i)=>imgLine(f,p,p.c,i===S.sel?3.5:2));
+ if($('inter').checked){ctx.strokeStyle=css('--ink');ctx.lineWidth=1.4;
+  for(let i=0;i<S.pts.length;i++)for(let j=i+1;j<S.pts.length;j++){const a=S.pts[i],b=S.pts[j],d=Math.sin(b.t-a.t);
+   if(Math.abs(d)<1e-6)continue;const x=(a.r*Math.sin(b.t)-b.r*Math.sin(a.t))/d,y=(Math.cos(a.t)*b.r-Math.cos(b.t)*a.r)/d;
+   ctx.beginPath();ctx.arc(X(x),Y(y),4.5,0,2*PI);ctx.stroke()}}
+ const cross=(pt,c,s)=>{ctx.strokeStyle=c;ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(X(pt.x)-s,Y(pt.y)-s);ctx.lineTo(X(pt.x)+s,Y(pt.y)+s);ctx.moveTo(X(pt.x)-s,Y(pt.y)+s);ctx.lineTo(X(pt.x)+s,Y(pt.y)-s);ctx.stroke()};
+ S.pins.forEach(pt=>cross(pt,css('--ink'),5));
+ if(S.hovI&&S.click==='pin')cross(S.hovI,css('--acc'),5);
+ if(S.hovI&&S.click!=='pin'){ctx.strokeStyle=css('--acc');ctx.lineWidth=1.5;ctx.setLineDash(S.click==='erase'?[4,3]:[]);ctx.beginPath();
+  ctx.arc(X(S.hovI.x),Y(S.hovI.y),Math.max(2,f.X(S.brush)-f.X(0)),0,2*PI);ctx.stroke();ctx.setLineDash([])}
+ ctx.restore();
+}
+function readouts(){
+ const p=S.hovH||(S.sel>=0?S.pts[S.sel]:null);let h='';
+ if(p){const q=toWB(p);
+  h=S.mode==='wb'?(q?`<b>w = ${fmt(q.w)}, b = ${fmt(q.b)}</b> → ${eqn(p)}`:`<b>vertical line</b> → ${eqn(p)}`)
+   :`<b>θ = ${fmt(p.t/D2R,1)}°, ρ = ${fmt(p.r)}</b> → x·cos ${fmt(p.t/D2R,1)}° + y·sin ${fmt(p.t/D2R,1)}° = ${fmt(p.r)}`;
+  h+=`<span class="n">${S.hovH?'Preview — click to add':'Selected line'}</span>`}
+ else h='<span class="n">Click to place a point.</span>';
+ if(S.mode==='wb'){const off=S.pts.filter(p=>{const q=toH(p);return!q||q.x<HV.wb.x0||q.x>HV.wb.x1||q.y<HV.wb.y0||q.y>HV.wb.y1}).length;
+  if(off)h+=`<span class="n">${off} line${off>1?'s are':' is'} outside this view (vertical or too steep). Switch to θ, ρ to see ${off>1?'them':'it'}.</span>`}
+ $('hread').innerHTML=h;
+ const v=S.hovI;
+ if(S.click!=='pin'){$('iread').innerHTML=(v?`<b>(x, y) = (${fmt(v.x,1)}, ${fmt(v.y,1)})</b>`:'')+`<span class="n">${painted?`${painted} painted pixel${painted>1?'s':''} voting in the Hough space.`:`${S.click==='erase'?'Nothing painted yet.':'Drag to paint over edges.'}${S.img?'':' Paste, drop or choose an image to paint over.'}`}</span>`;return}
+ $('iread').innerHTML=v?`<b>(x, y) = (${fmt(v.x,1)}, ${fmt(v.y,1)})</b> → dual: ${S.mode==='wb'?`b = ${fmt(v.y,1)}${v.x<0?' + ':' − '}${fmt(Math.abs(v.x),1)}·w`:`ρ = ${fmt(v.x,1)}·cos θ + ${fmt(v.y,1)}·sin θ`}<span class="n">Dashed curve in Hough space: every line through this point. Click to pin it.</span>`
+  :`<span class="n">${S.pts.length} line${S.pts.length===1?'':'s'}${S.pins.length?`, ${S.pins.length} pinned image point${S.pins.length>1?'s':''}`:''}. Hover here to see the dual in Hough space.</span>`;
+}
+function table(){
+ $('lcount').textContent=S.pts.length;
+ if(!S.pts.length){$('tbl').innerHTML='<p class="empty">No lines yet. Click in the Hough space, or pick an example.</p>';return}
+ const wb=S.mode==='wb';
+ $('tbl').innerHTML=`<div class="scroll"><table><thead><tr><th></th><th>${wb?'w (weight)':'θ (°)'}</th><th>${wb?'b (offset)':'ρ'}</th><th class="hide-s">Equation</th><th></th></tr></thead><tbody>${
+  S.pts.map((p,i)=>{const q=toWB(p),a=wb?(q?fmt(q.w,3):''):fmt(p.t/D2R,2),b=wb?(q?fmt(q.b,3):''):fmt(p.r,3);
+   return`<tr${i===S.sel?' style="background:var(--card)"':''}><td><span class="dot" style="background:${p.c}"></span></td>
+   <td><input inputmode="decimal" data-i="${i}" data-k="a" value="${a.replace('−','-')}" ${wb&&!q?'placeholder="vertical" disabled':''} aria-label="first parameter"></td>
+   <td><input inputmode="decimal" data-i="${i}" data-k="b" value="${b.replace('−','-')}" ${wb&&!q?'disabled':''} aria-label="second parameter"></td>
+   <td class="hide-s">${eqn(p)}</td><td><button class="x" data-del="${i}" aria-label="Remove line">Remove</button></td></tr>`}).join('')}</tbody></table></div>`;
+}
+function all(){drawH();drawI();readouts();if(!S.img)$('hint').hidden=painted>0}
+function full(){all();table()}
+function push(){S.hist.push({s:JSON.stringify({pts:S.pts,pins:S.pins}),p:paint.slice()});if(S.hist.length>60)S.hist.shift()}
+function undo(){const h=S.hist.pop();if(!h)return;const o=JSON.parse(h.s);S.pts=o.pts;S.pins=o.pins;S.sel=-1;paint.set(h.p);recompute();full()}
+function add(p){S.pts.push({t:p.t,r:p.r,c:col(S.ci++)})}
+
+function pos(cv,e,V){const f=frame(cv,V),r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+ return{px,py,x:f.ix(px),y:f.iy(py),f}}
+function hit(px,py,f){let best=-1,bd=13;S.pts.forEach((p,i)=>{const h=toH(p);if(!h)return;
+ const d=Math.hypot(f.X(h.x)-px,f.Y(h.y)-py);if(d<bd){bd=d;best=i}});return best}
+
+hc.addEventListener('pointerdown',e=>{const V=HV[S.mode],q=pos(hc,e,V),i=hit(q.px,q.py,q.f);
+ if(i>=0&&e.shiftKey){push();S.pts.splice(i,1);S.sel=-1;full();return}
+ push();
+ if(i>=0)S.sel=i;else{add(fromH(snapv(q.x,V.snx),snapv(q.y,V.sny)));S.sel=S.pts.length-1}
+ S.drag=true;S.hovH=null;hc.setPointerCapture(e.pointerId);full()});
+hc.addEventListener('pointermove',e=>{const V=HV[S.mode],q=pos(hc,e,V);
+ const x=Math.min(V.x1,Math.max(V.x0,snapv(q.x,V.snx))),y=Math.min(V.y1,Math.max(V.y0,snapv(q.y,V.sny)));
+ if(S.drag&&S.sel>=0){const p=fromH(S.mode==='tr'?Math.min(x,179.99):x,y);S.pts[S.sel].t=p.t;S.pts[S.sel].r=p.r;all();return}
+ S.hovH=hit(q.px,q.py,q.f)>=0?null:fromH(x,y);all()});
+hc.addEventListener('pointerup',()=>{if(S.drag){S.drag=false;table()}});
+hc.addEventListener('pointerleave',()=>{if(!S.drag){S.hovH=null;all()}});
+
+const ipt=q=>S.click!=='pin'?{x:q.x,y:q.y}:{x:snapv(q.x,.5),y:snapv(q.y,.5)};
+ic.addEventListener('pointermove',e=>{const q=pos(ic,e,IV),pt=ipt(q);
+ if(S.painting){stroke(S.last,pt,S.click==='paint');S.last=pt}S.hovI=pt;all()});
+ic.addEventListener('pointerleave',()=>{if(!S.painting){S.hovI=null;all()}});
+const endPaint=()=>{if(S.painting){S.painting=false;all()}};
+ic.addEventListener('pointerup',endPaint);ic.addEventListener('pointercancel',endPaint);
+ic.addEventListener('pointerdown',e=>{const q=pos(ic,e,IV),pt=ipt(q);
+ if(S.click!=='pin'){push();S.painting=true;S.last=pt;ic.setPointerCapture(e.pointerId);dab(pt.x,pt.y,S.click==='paint');all();return}
+ push();
+ const k=S.pins.findIndex(p=>Math.hypot(q.f.X(p.x)-q.px,q.f.Y(p.y)-q.py)<10);
+ if(k>=0)S.pins.splice(k,1);else S.pins.push(pt);all()});
+
+$('tbl').addEventListener('change',e=>{const t=e.target;if(!t.dataset.i)return;const i=+t.dataset.i,p=S.pts[i];
+ const row=t.closest('tr').querySelectorAll('input'),a=parseFloat(row[0].value),b=parseFloat(row[1].value);
+ if(!isFinite(a)||!isFinite(b)){table();return}push();
+ const n=S.mode==='wb'?fromWB(a,b):norm(a*D2R,b);p.t=n.t;p.r=n.r;S.sel=i;full()});
+$('tbl').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(d){push();S.pts.splice(+d.dataset.del,1);S.sel=-1;full()}});
+
+function setMode(m){S.mode=m;recompute();$('m-wb').setAttribute('aria-pressed',m==='wb');$('m-tr').setAttribute('aria-pressed',m==='tr');
+ $('hsub').textContent=m==='wb'?'y = w·x + b':'x·cos θ + y·sin θ = ρ';full()}
+$('m-wb').onclick=()=>setMode('wb');$('m-tr').onclick=()=>setMode('tr');
+$('snap').onchange=all;$('inter').onchange=all;
+$('undo').onclick=undo;$('clear').onclick=()=>{push();S.pts=[];S.pins=[];S.sel=-1;paint.fill(0);recompute();full()};
+$('clearpaint').onclick=()=>{push();paint.fill(0);recompute();all()};
+$('showacc').onchange=all;
+$('brush').oninput=e=>{S.brush=+e.target.value;all()};
+$('peak').onclick=()=>{if(!painted)return;const V=HV[S.mode],near=S.pts.map(toH).filter(Boolean).map(h=>[Math.floor((h.x-V.x0)/(V.x1-V.x0)*NA),Math.floor((h.y-V.y0)/(V.y1-V.y0)*NA)]);
+ let bi=-1,bv=0;for(let b=0;b<NA;b++)for(let k=0;k<NA;k++){const v=acc[b*NA+k];if(v<=bv)continue;if(near.some(([nk,nb])=>Math.abs(nk-k)<=5&&Math.abs(nb-b)<=5))continue;bv=v;bi=b*NA+k}
+ if(bi<0)return;const k=bi%NA,b=(bi-k)/NA;push();add(fromH(V.x0+(k+.5)*(V.x1-V.x0)/NA,V.y0+(b+.5)*(V.y1-V.y0)/NA));S.sel=S.pts.length-1;full()};
+
+const PRE={
+ parallel:()=>[-6,-2,2,6].forEach(b=>add(fromWB(1,b))),
+ concurrent:()=>[-2,-1,0,1,2.5].forEach(w=>add(fromWB(w,3-2*w))),
+ square:()=>{[[0,5],[0,-5],[90,5],[90,-5]].forEach(([t,r])=>add(norm(t*D2R,r)))},
+ random:()=>{for(let i=0;i<4;i++)add(fromWB(Math.round((Math.random()*6-3)*4)/4,Math.round((Math.random()*14-7)*2)/2))},
+ vote:()=>{[-8,-4,0,4,8].forEach(x=>S.pins.push({x,y:.5*x+2}));setClick('pin')}
+};
+$('preset').onchange=e=>{const k=e.target.value;e.target.value='';if(!PRE[k])return;push();S.pts=[];S.pins=[];S.sel=-1;S.ci=0;PRE[k]();full()};
+
+function setClick(m){S.click=m;['paint','erase','pin'].forEach(k=>$('c-'+k).setAttribute('aria-pressed',m===k));all()}
+$('c-paint').onclick=()=>setClick('paint');$('c-erase').onclick=()=>setClick('erase');$('c-pin').onclick=()=>setClick('pin');
+function loadImg(file){if(!file||!/^image\//.test(file.type))return;const url=URL.createObjectURL(file),im=new Image();
+ im.onload=()=>{if(S.imgUrl)URL.revokeObjectURL(S.imgUrl);S.img=im;S.imgUrl=url;$('hint').hidden=true;$('noimg').hidden=false;all()};
+ im.onerror=()=>{URL.revokeObjectURL(url);$('hint').textContent='That file could not be read as an image';$('hint').hidden=false};im.src=url}
+$('file').onchange=e=>{loadImg(e.target.files[0]);e.target.value=''};
+$('alpha').oninput=e=>{S.alpha=+e.target.value;all()};
+$('noimg').onclick=()=>{if(S.imgUrl)URL.revokeObjectURL(S.imgUrl);S.img=null;S.imgUrl=null;$('noimg').hidden=true;
+ $('hint').textContent='Paste (Ctrl/⌘ + V) or drop an image here';$('hint').hidden=false;all()};
+document.addEventListener('paste',e=>{const it=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));
+ if(it){e.preventDefault();loadImg(it.getAsFile())}});
+const ifig=$('ifig');
+ifig.addEventListener('dragover',e=>{e.preventDefault();ifig.classList.add('over')});
+ifig.addEventListener('dragleave',()=>ifig.classList.remove('over'));
+ifig.addEventListener('drop',e=>{e.preventDefault();ifig.classList.remove('over');loadImg(e.dataTransfer.files[0])});
+
+document.addEventListener('keydown',e=>{const inInput=/INPUT|TEXTAREA/.test(document.activeElement.tagName);
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!inInput){e.preventDefault();undo()}
+ else if((e.key==='Delete'||e.key==='Backspace')&&!inInput&&S.sel>=0){push();S.pts.splice(S.sel,1);S.sel=-1;full()}});
+
+const ro=new ResizeObserver(all);ro.observe(hc);ro.observe(ic);
+const mo=new MutationObserver(()=>{pDirty=true;full()});mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{pDirty=true;full()})}catch(_){}
+
+PRE.concurrent();S.sel=0;
+document.fonts&&document.fonts.ready.then(all);
+full();
+}
+</script>
+</body>
+</html>
