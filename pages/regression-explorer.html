@@ -12,8 +12,8 @@
     * { margin:0; padding:0; box-sizing:border-box; }
 
     body {
-      background: #080810;
-      color: #d8d8f0;
+      background: #f0f2f7;
+      color: #1a1e30;
       font-family: 'IBM Plex Mono', monospace;
       display: flex;
       flex-direction: column;
@@ -26,17 +26,17 @@
 
     h1 {
       font-weight: 600;
-      font-size: 1.05rem;
+      font-size: 1.15rem;
       letter-spacing: 0.16em;
       text-transform: uppercase;
-      color: #7eb8f7;
-      margin-bottom: 5px;
+      color: #1a4a9e;
+      margin-bottom: 6px;
     }
     .subtitle {
-      font-size: 0.68rem;
-      color: #424860;
+      font-size: 0.8rem;
+      color: #5a6080;
       letter-spacing: 0.04em;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
     }
 
     #canvas-container canvas {
@@ -47,65 +47,65 @@
     /* ── Controls bar ────────────────────────────── */
     #controls {
       width: 800px;
-      background: #0c0c18;
-      border: 1px solid #1c2038;
+      background: #e4e8f4;
+      border: 1px solid #c0c8e0;
       border-top: none;
       border-radius: 0 0 6px 6px;
       display: flex;
       align-items: center;
       gap: 12px;
-      padding: 9px 16px;
+      padding: 10px 16px;
       flex-wrap: nowrap;
     }
 
     /* Mode selector */
     #mode-select {
       font-family: 'IBM Plex Mono', monospace;
-      font-size: 0.68rem;
-      letter-spacing: 0.06em;
-      background: #12122a;
-      color: #a0c8f8;
-      border: 1px solid #2a3460;
+      font-size: 0.78rem;
+      letter-spacing: 0.04em;
+      background: #fff;
+      color: #1a2a60;
+      border: 1px solid #a0aace;
       border-radius: 5px;
-      padding: 5px 8px;
+      padding: 6px 10px;
       cursor: pointer;
       outline: none;
       appearance: none;
       -webkit-appearance: none;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%234a6090'/%3E%3C/svg%3E");
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23607090'/%3E%3C/svg%3E");
       background-repeat: no-repeat;
       background-position: right 8px center;
-      padding-right: 24px;
+      padding-right: 26px;
       flex-shrink: 0;
     }
-    #mode-select:focus { border-color: #4a70b0; }
+    #mode-select:focus { border-color: #2a60c0; }
 
-    .sep { width:1px; height:24px; background:#1a1e34; flex-shrink:0; }
+    .sep { width:1px; height:26px; background:#b8c0d8; flex-shrink:0; }
 
     /* Icon buttons */
     .ctrl-btn {
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 5px;
+      gap: 6px;
       font-family: 'IBM Plex Mono', monospace;
-      font-size: 0.66rem;
-      letter-spacing: 0.07em;
-      background: #12122a;
-      color: #7eb8f7;
-      border: 1px solid #2a3460;
+      font-size: 0.76rem;
+      letter-spacing: 0.05em;
+      background: #fff;
+      color: #1a4a9e;
+      border: 1px solid #a0aace;
       border-radius: 5px;
-      padding: 5px 11px;
+      padding: 6px 13px;
       cursor: pointer;
       transition: background 0.12s, border-color 0.12s;
       white-space: nowrap;
       flex-shrink: 0;
       user-select: none;
     }
-    .ctrl-btn:disabled { color: #252845; border-color: #151828; cursor: not-allowed; }
-    .ctrl-btn:not(:disabled):hover { background: #1a2048; border-color: #3a5080; }
-    .ctrl-btn.active { background: #14285a; border-color: #4a7ac0; color: #b0d4ff; }
-    .ctrl-btn svg { width:10px; height:10px; fill:currentColor; flex-shrink:0; }
+    .ctrl-btn:disabled { color: #aab0c8; border-color: #d0d4e4; cursor: not-allowed; }
+    .ctrl-btn:not(:disabled):hover { background: #dde4f8; border-color: #6a8ad8; }
+    .ctrl-btn.active { background: #ccd8f8; border-color: #3a6acc; color: #0a2080; }
+    .ctrl-btn svg { width:11px; height:11px; fill:currentColor; flex-shrink:0; }
 
     /* Alpha slider */
     .slider-group {
@@ -116,30 +116,32 @@
       min-width: 0;
     }
     .slider-label {
-      font-size: 0.66rem;
-      color: #404868;
+      font-size: 0.76rem;
+      color: #8090b0;
       white-space: nowrap;
       transition: color 0.15s;
     }
-    .slider-label.on { color: #7ea8d8; }
-    .slider-label em { font-style: italic; color: #7eb8f7; }
+    .slider-label.on { color: #2a50a0; }
+    .slider-label em { font-style: italic; color: #1a4a9e; }
     input[type=range] {
       -webkit-appearance: none; appearance: none;
       flex: 1; min-width: 60px;
-      height: 3px; background: #1a1e38; border-radius: 2px;
+      height: 4px; background: #c0c8e0; border-radius: 2px;
       outline: none; cursor: pointer;
     }
-    input[type=range]:disabled { opacity: 0.25; cursor: not-allowed; }
+    input[type=range]:disabled { opacity: 0.35; cursor: not-allowed; }
     input[type=range]::-webkit-slider-thumb {
       -webkit-appearance: none;
-      width: 12px; height: 12px; border-radius: 50%;
-      background: #3a70c0; border: 1.5px solid #6aa0f0; cursor: pointer;
+      width: 14px; height: 14px; border-radius: 50%;
+      background: #2a60c8; border: 2px solid #fff;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+      cursor: pointer;
     }
-    input[type=range]:disabled::-webkit-slider-thumb { background: #252845; border-color: #252845; }
+    input[type=range]:disabled::-webkit-slider-thumb { background: #b0b8cc; }
     #alpha-val {
-      font-size: 0.66rem;
-      color: #7eb8f7;
-      min-width: 50px;
+      font-size: 0.76rem;
+      color: #1a4a9e;
+      min-width: 54px;
       text-align: right;
     }
 
@@ -149,10 +151,10 @@
       display: flex;
       gap: 20px;
       margin-top: 10px;
-      font-size: 0.67rem;
-      color: #3a4460;
+      font-size: 0.78rem;
+      color: #6070a0;
     }
-    #info-row span { color: #6a90c8; }
+    #info-row span { color: #1a3a8e; font-weight: 600; }
   </style>
 </head>
 <body>
@@ -388,10 +390,10 @@ new p5(function(p) {
   // ── draw left ─────────────────────────────────────────────────────────────
   function drawLeft() {
     let g = leftBuf;
-    g.clear(); g.background(12, 12, 20);
+    g.clear(); g.background(252, 253, 255);
 
     // Grid
-    g.stroke(28, 32, 52); g.strokeWeight(1);
+    g.stroke(210, 215, 232); g.strokeWeight(1);
     for (let i = 0; i <= 4; i++) {
       g.line(PAD+i*(LEFT_W-2*PAD)/4, PAD, PAD+i*(LEFT_W-2*PAD)/4, H-PAD);
       g.line(PAD, PAD+i*(H-2*PAD)/4, LEFT_W-PAD, PAD+i*(H-2*PAD)/4);
@@ -401,20 +403,19 @@ new p5(function(p) {
 
     if (mode === 'linear') {
       // Axes
-      g.stroke(55, 65, 105); g.strokeWeight(1.5);
+      g.stroke(130, 145, 190); g.strokeWeight(1.5);
       g.line(PAD, ax0.y, LEFT_W-PAD, ax0.y);
       g.line(ax0.x, PAD, ax0.x, H-PAD);
-      g.noStroke(); g.fill(55,68,105); g.textFont('IBM Plex Mono'); g.textSize(9);
-      g.textAlign(g.LEFT); g.text('y', PAD-16, ax0.y+4);
-      g.textAlign(g.CENTER); g.text('x', ax0.x, H-PAD+14);
+      g.noStroke(); g.fill(90, 105, 155); g.textFont('IBM Plex Mono'); g.textSize(11);
+      g.textAlign(g.LEFT); g.text('y', PAD-18, ax0.y+4);
+      g.textAlign(g.CENTER); g.text('x', ax0.x, H-PAD+16);
 
       // Regression line
       if (hasSelection) {
         let w=w01ToA(selW), b=b01ToA(selB);
-        // endpoints in data-normalised space: dx in [0,1] → ax in [-3,3]
         let p0 = d2l(0, (w*(-3)+b+2)/4);
         let p1 = d2l(1, (w*3+b+2)/4);
-        g.stroke(100, 210, 120, 210); g.strokeWeight(2);
+        g.stroke(30, 160, 60, 220); g.strokeWeight(2.5);
         g.drawingContext.save();
         g.drawingContext.rect(PAD, PAD, LEFT_W-2*PAD, H-2*PAD);
         g.drawingContext.clip();
@@ -426,40 +427,35 @@ new p5(function(p) {
           let pred = w*ax(pt)+b;
           let pp  = d2l(pt.x, pt.y);
           let pp2 = d2l(pt.x, (pred+2)/4);
-          g.stroke(255, 90, 70, 90); g.strokeWeight(1);
+          g.stroke(220, 60, 40, 110); g.strokeWeight(1);
           g.line(pp.x, pp.y, pp2.x, pp2.y);
         }
       }
 
-      // Points (continuous y, coloured blue)
+      // Points
       let hi = nearPt(p.mouseX, p.mouseY);
       for (let i = 0; i < dataPoints.length; i++) {
         let pt = dataPoints[i], pp = d2l(pt.x, pt.y);
-        if (i === hi) { g.noFill(); g.stroke(255,80,80,220); g.strokeWeight(1.5); g.ellipse(pp.x,pp.y,16,16); }
-        g.fill(i===hi?255:110, i===hi?100:175, i===hi?100:255);
-        g.noStroke(); g.ellipse(pp.x, pp.y, 8, 8);
-        g.fill(200,230,255); g.ellipse(pp.x, pp.y, 3, 3);
+        if (i === hi) { g.noFill(); g.stroke(220,50,50,200); g.strokeWeight(2); g.ellipse(pp.x,pp.y,18,18); }
+        g.fill(i===hi?220:30, i===hi?50:100, i===hi?50:220);
+        g.noStroke(); g.ellipse(pp.x, pp.y, 10, 10);
+        g.fill(255,255,255); g.ellipse(pp.x, pp.y, 4, 4);
       }
 
     } else {
-      // Logistic: draw decision boundary line (sigmoid(w*x+b)=0.5 → w*x+b=0 → x=-b/w)
-      // x-axis only; y axis is class label 0/1 shown at bottom/top strip
-      // Show a horizontal separator at y=0.5 in data space (class boundary)
-      let yMid = d2l(0, 0.5).y; // midpoint of panel
-      g.stroke(40, 48, 80); g.strokeWeight(1); g.setLineDash && g.setLineDash([4,4]);
+      let yMid = d2l(0, 0.5).y;
+      g.stroke(180, 190, 215); g.strokeWeight(1);
       g.line(PAD, yMid, LEFT_W-PAD, yMid);
 
       // Class labels
-      g.noStroke(); g.fill(40,55,90); g.textFont('IBM Plex Mono'); g.textSize(8);
+      g.noStroke(); g.fill(60, 80, 140); g.textFont('IBM Plex Mono'); g.textSize(11);
       g.textAlign(g.LEFT);
-      g.text('class 1', PAD+4, PAD+14);
-      g.text('class 0', PAD+4, H-PAD-4);
+      g.text('class 1', PAD+6, PAD+16);
+      g.text('class 0', PAD+6, H-PAD-6);
 
-      // Decision boundary: wx+b=0 → x_norm = (-b/w + 3)/6
       if (hasSelection) {
         let w=w01ToA(selW), b=b01ToA(selB);
-        // Draw sigmoid curve y = sigmoid(w*x_actual + b)
-        g.noFill(); g.stroke(100, 210, 120, 200); g.strokeWeight(2);
+        g.noFill(); g.stroke(30, 160, 60, 220); g.strokeWeight(2.5);
         g.beginShape();
         for (let px = PAD; px <= LEFT_W-PAD; px += 2) {
           let xNorm = (px-PAD)/(LEFT_W-2*PAD);
@@ -470,12 +466,11 @@ new p5(function(p) {
         }
         g.endShape();
 
-        // Decision boundary vertical line
         if (Math.abs(w) > 0.01) {
           let xBound = (-b/w + 3)/6;
           if (xBound >= 0 && xBound <= 1) {
             let bpx = PAD + xBound*(LEFT_W-2*PAD);
-            g.stroke(255, 200, 60, 160); g.strokeWeight(1.5);
+            g.stroke(200, 130, 0, 200); g.strokeWeight(2);
             g.drawingContext.setLineDash([5,4]);
             g.line(bpx, PAD, bpx, H-PAD);
             g.drawingContext.setLineDash([]);
@@ -483,57 +478,53 @@ new p5(function(p) {
         }
       }
 
-      // Points: y=0 at bottom, y=1 at top, with small jitter for clarity
       let hi = nearPt(p.mouseX, p.mouseY);
       for (let i = 0; i < dataPoints.length; i++) {
         let pt = dataPoints[i];
-        // Display y position: class 1 near top, class 0 near bottom (with small jitter)
         let dispY = pt.y === 1 ? 0.85 + (Math.sin(i*17.3)*0.04) : 0.15 + (Math.sin(i*17.3)*0.04);
         let pp = d2l(pt.x, dispY);
         let isClass1 = pt.y > 0.5;
-        // Colour: class1=teal, class0=orange
-        let cr = isClass1 ?  60 : 255;
-        let cg = isClass1 ? 200 : 145;
-        let cb = isClass1 ? 180 :  40;
-        if (i === hi) { g.noFill(); g.stroke(255,80,80,220); g.strokeWeight(1.5); g.ellipse(pp.x,pp.y,16,16); }
-        g.fill(i===hi?255:cr, i===hi?100:cg, i===hi?100:cb);
-        g.noStroke(); g.ellipse(pp.x, pp.y, 9, 9);
-        g.fill(220,240,255); g.ellipse(pp.x, pp.y, 3, 3);
+        let cr = isClass1 ?  20 : 230;
+        let cg = isClass1 ? 160 : 100;
+        let cb = isClass1 ? 155 :  20;
+        if (i === hi) { g.noFill(); g.stroke(220,50,50,200); g.strokeWeight(2); g.ellipse(pp.x,pp.y,18,18); }
+        g.fill(i===hi?220:cr, i===hi?50:cg, i===hi?50:cb);
+        g.noStroke(); g.ellipse(pp.x, pp.y, 11, 11);
+        g.fill(255,255,255); g.ellipse(pp.x, pp.y, 4, 4);
       }
 
-      // Axis label
-      g.noStroke(); g.fill(55,68,105); g.textFont('IBM Plex Mono'); g.textSize(9);
-      g.textAlign(g.CENTER); g.text('x', ax0.x, H-PAD+14);
+      g.noStroke(); g.fill(90, 105, 155); g.textFont('IBM Plex Mono'); g.textSize(11);
+      g.textAlign(g.CENTER); g.text('x', ax0.x, H-PAD+16);
     }
 
     // Panel label
-    g.noStroke(); g.fill(55,68,105); g.textFont('IBM Plex Mono'); g.textSize(9);
+    g.noStroke(); g.fill(90, 105, 155); g.textFont('IBM Plex Mono'); g.textSize(11);
     g.textAlign(g.CENTER);
-    g.text(mode === 'linear' ? 'DATA SPACE' : 'DATA SPACE  (class 0 / 1)', LEFT_W/2, 14);
+    g.text(mode === 'linear' ? 'DATA SPACE' : 'DATA SPACE  (class 0 / 1)', LEFT_W/2, 15);
 
     // Border + divider
-    g.noFill(); g.stroke(35,42,70); g.strokeWeight(1); g.rect(0,0,LEFT_W-1,H-1);
-    g.stroke(45,55,90); g.strokeWeight(2); g.line(LEFT_W-1,0,LEFT_W-1,H);
+    g.noFill(); g.stroke(190, 198, 220); g.strokeWeight(1); g.rect(0,0,LEFT_W-1,H-1);
+    g.stroke(170, 180, 210); g.strokeWeight(2); g.line(LEFT_W-1,0,LEFT_W-1,H);
   }
 
   // ── draw right ────────────────────────────────────────────────────────────
   function drawRight() {
     let g = rightBuf;
-    g.clear(); g.background(12,12,20);
+    g.clear(); g.background(252, 253, 255);
     let mW = RIGHT_W-2*PAD, mH = H-2*PAD;
 
     if (!dataPoints.length) {
-      g.fill(45,55,80); g.noStroke(); g.textFont('IBM Plex Mono'); g.textSize(11);
+      g.fill(100, 115, 160); g.noStroke(); g.textFont('IBM Plex Mono'); g.textSize(13);
       g.textAlign(g.CENTER, g.CENTER);
       g.text('Add data points\nto see cost landscape', RIGHT_W/2, H/2);
-      g.noFill(); g.stroke(35,42,70); g.strokeWeight(1); g.rect(0,0,RIGHT_W-1,H-1);
+      g.noFill(); g.stroke(190,198,220); g.strokeWeight(1); g.rect(0,0,RIGHT_W-1,H-1);
       return;
     }
 
     g.image(costImg, PAD, PAD, mW, mH);
 
     // Grid overlay
-    g.stroke(0,0,0,28); g.strokeWeight(0.5);
+    g.stroke(0,0,0,20); g.strokeWeight(0.5);
     for (let i = 0; i <= 6; i++) {
       g.line(PAD+i*mW/6, PAD, PAD+i*mW/6, H-PAD);
       g.line(PAD, PAD+i*mH/6, RIGHT_W-PAD, PAD+i*mH/6);
@@ -541,7 +532,7 @@ new p5(function(p) {
 
     // Zero axes
     let wx = PAD + wATo01(0)*mW, by = H-PAD - bATo01(0)*mH;
-    g.stroke(255,255,255,55); g.strokeWeight(1);
+    g.stroke(255,255,255,100); g.strokeWeight(1.5);
     g.line(wx, PAD, wx, H-PAD); g.line(PAD, by, RIGHT_W-PAD, by);
 
     // GD trace
@@ -551,18 +542,16 @@ new p5(function(p) {
         let f = i/(n-1);
         let a = p2r(gdTrace[i-1].w01, gdTrace[i-1].b01);
         let b2= p2r(gdTrace[i].w01,   gdTrace[i].b01);
-        g.stroke(p.lerp(100,210,f), p.lerp(60,80,f), p.lerp(200,255,f), p.lerp(70,230,f));
-        g.strokeWeight(1.5); g.line(a.x,a.y,b2.x,b2.y);
+        g.stroke(p.lerp(240,255,f), p.lerp(60,255,f), p.lerp(20,20,f), p.lerp(140,255,f));
+        g.strokeWeight(2); g.line(a.x,a.y,b2.x,b2.y);
       }
-      // Start dot
       let s0 = p2r(gdTrace[0].w01, gdTrace[0].b01);
-      g.fill(100,160,255,160); g.noStroke(); g.ellipse(s0.x,s0.y,6,6);
-      // Recent dots (every N)
+      g.fill(255,220,0,200); g.noStroke(); g.ellipse(s0.x,s0.y,8,8);
       let step2 = Math.max(1, Math.floor(n/50));
       for (let i = 1; i < n; i += step2) {
         let f = i/(n-1), pp = p2r(gdTrace[i].w01, gdTrace[i].b01);
-        g.fill(p.lerp(120,220,f), p.lerp(70,90,f), p.lerp(200,255,f), p.lerp(70,200,f));
-        g.noStroke(); g.ellipse(pp.x, pp.y, 3, 3);
+        g.fill(p.lerp(240,255,f), p.lerp(60,255,f), p.lerp(20,20,f), p.lerp(140,220,f));
+        g.noStroke(); g.ellipse(pp.x, pp.y, 4, 4);
       }
     }
 
@@ -570,29 +559,29 @@ new p5(function(p) {
     if (hasSelection) {
       let pp = p2r(selW, selB);
       let ring = isDraggingRight ? 22 : 16;
-      g.noFill(); g.stroke(255,255,255, isDraggingRight?240:180);
-      g.strokeWeight(isDraggingRight?2:1.5); g.ellipse(pp.x,pp.y,ring,ring);
-      g.fill(255,255,255); g.noStroke(); g.ellipse(pp.x,pp.y,isDraggingRight?7:5,isDraggingRight?7:5);
+      g.noFill(); g.stroke(255,255,255, isDraggingRight?255:200);
+      g.strokeWeight(isDraggingRight?2.5:2); g.ellipse(pp.x,pp.y,ring,ring);
+      g.fill(255,255,255); g.noStroke(); g.ellipse(pp.x,pp.y,isDraggingRight?8:6,isDraggingRight?8:6);
       let w=w01ToA(selW), b=b01ToA(selB);
-      g.fill(200,228,255); g.noStroke(); g.textFont('IBM Plex Mono'); g.textSize(9); g.textAlign(g.LEFT);
+      g.fill(255,255,255); g.noStroke(); g.textFont('IBM Plex Mono'); g.textSize(11); g.textAlign(g.LEFT);
       let tx=pp.x+10, ty=pp.y-10;
-      if (tx+80>RIGHT_W-PAD) tx=pp.x-90;
-      g.text(`w=${w.toFixed(2)}`,tx,ty); g.text(`b=${b.toFixed(2)}`,tx,ty+12);
+      if (tx+88>RIGHT_W-PAD) tx=pp.x-98;
+      g.text(`w=${w.toFixed(2)}`,tx,ty); g.text(`b=${b.toFixed(2)}`,tx,ty+14);
     }
 
     // Axis labels
-    g.fill(150,162,192); g.noStroke(); g.textFont('IBM Plex Mono'); g.textSize(9);
+    g.fill(70, 85, 135); g.noStroke(); g.textFont('IBM Plex Mono'); g.textSize(11);
     g.textAlign(g.CENTER);
     let costLabel = mode === 'linear' ? 'COST  J(w,b) — MSE' : 'COST  J(w,b) — log-loss';
-    g.text(costLabel, RIGHT_W/2, 14);
-    g.text('w  →', RIGHT_W-PAD/2, H-PAD+14);
-    g.textAlign(g.RIGHT); g.text('b', PAD-6, PAD+4);
-    g.textSize(8); g.fill(75,85,125);
+    g.text(costLabel, RIGHT_W/2, 15);
+    g.text('w  →', RIGHT_W-PAD/2, H-PAD+16);
+    g.textAlign(g.RIGHT); g.text('b', PAD-6, PAD+5);
+    g.textSize(10); g.fill(80, 95, 145);
     g.textAlign(g.CENTER);
-    for (let i=0;i<=3;i++) g.text((wMin+i*(wMax-wMin)/3).toFixed(1), PAD+(i/3)*mW, H-PAD+10);
+    for (let i=0;i<=3;i++) g.text((wMin+i*(wMax-wMin)/3).toFixed(1), PAD+(i/3)*mW, H-PAD+13);
     g.textAlign(g.RIGHT);
-    for (let i=0;i<=3;i++) g.text((bMin+i*(bMax-bMin)/3).toFixed(1), PAD-4, H-PAD-(i/3)*mH+3);
-    g.noFill(); g.stroke(35,42,70); g.strokeWeight(1); g.rect(0,0,RIGHT_W-1,H-1);
+    for (let i=0;i<=3;i++) g.text((bMin+i*(bMax-bMin)/3).toFixed(1), PAD-5, H-PAD-(i/3)*mH+4);
+    g.noFill(); g.stroke(190,198,220); g.strokeWeight(1); g.rect(0,0,RIGHT_W-1,H-1);
   }
 
   // ── info & controls ───────────────────────────────────────────────────────
@@ -653,7 +642,7 @@ new p5(function(p) {
   };
 
   p.draw = function() {
-    p.background(10, 10, 18);
+    p.background(240, 242, 250);
     if (costDirty && dataPoints.length) rebuildCost();
     drawLeft(); drawRight();
     p.image(leftBuf, 0, 0); p.image(rightBuf, MID, 0);
