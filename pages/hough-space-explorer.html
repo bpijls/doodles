@@ -94,6 +94,9 @@ kbd{font:500 12px Inter,sans-serif;border:1px solid var(--line);border-bottom-wi
 .lbl{font-size:13px;color:var(--mute);min-width:6.5em}
 .seg#kval button{min-width:40px;justify-content:center;font-variant-numeric:tabular-nums}
 output{font-variant-numeric:tabular-nums;min-width:3ch;color:var(--ink)}
+.legend{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.ramp{flex:1;max-width:260px;height:10px;border-radius:5px;background:linear-gradient(90deg,#000004,#1b0c41 13%,#4a0c6b 25%,#781c6d 38%,#a52c60 50%,#cf4446 63%,#ed6925 75%,#fb9b06 88%,#fcffa4);box-shadow:inset 0 0 0 1px var(--line)}
+.legend .count{margin-left:auto}
 @media(max-width:880px){.grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.hide-s{display:none}td input{width:5em}.card{padding:12px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -128,9 +131,11 @@ output{font-variant-numeric:tabular-nums;min-width:3ch;color:var(--ink)}
   <div class="ch"><h2>Hough space</h2><span class="sub" id="hsub">y = w·x + b</span><button class="i" popovertarget="p-hough" aria-label="About the Hough space">i</button></div>
   <div class="fig"><canvas id="hc" aria-label="Hough space: click to add a point"></canvas></div>
   <div class="tools">
-   <label class="chip"><input type="checkbox" id="showacc" checked>Votes</label><span class="count" id="vcount"></span>
+   <label class="chip"><input type="checkbox" id="showacc" checked>Heatmap</label>
+   <select id="hscale" aria-label="Heatmap scale"><option value="sqrt">√ scale</option><option value="lin">Linear</option><option value="log">Log scale</option></select>
    <button id="peak">Add strongest line</button>
   </div>
+  <div class="legend" id="legend" hidden><span>0</span><span class="ramp" aria-hidden="true"></span><span><span id="lmax"></span> votes</span><span class="count" id="vcount"></span></div>
   <div class="read" id="hread"></div>
  </section>
 
@@ -222,7 +227,7 @@ output{font-variant-numeric:tabular-nums;min-width:3ch;color:var(--ink)}
  <h3>Patterns that carry over</h3>
  <p>Points stacked vertically (same <i>w</i>) give parallel lines. Points on one straight line here give lines that share one image point.</p>
  <h3>Votes</h3>
- <p>Every pixel of the filtered image that passes the threshold adds votes along its curve, weighted by its strength. Votes pile up where many curves cross; the brightest spot is the line most pixels agree on. <b>Add strongest line</b> places a point there; click again for the next one.</p>
+ <p>Every pixel of the filtered image that passes the threshold adds votes along its curve, weighted by its strength. The heatmap shows the totals: black is no votes, pale yellow the most. Hot spots are where many curves cross: lines that many pixels lie on. Hover to read the votes at a spot. The √ and log scales lift weak peaks so you can see them next to a dominant one. <b>Add strongest line</b> places a point there; click again for the next one.</p>
  <h3>Why θ and ρ?</h3>
  <p>Vertical lines have infinite slope, so (w, b) cannot show them. The angle of the line’s normal and its distance from the origin stay bounded, so every line fits. Image points then become sine curves.</p>
 </div>
@@ -298,16 +303,17 @@ function frame(cv,V){
  return{ctx,W,H,P,pw,ph,V,X:x=>P.l+(x-V.x0)/(V.x1-V.x0)*pw,Y:y=>P.t+(1-(y-V.y0)/(V.y1-V.y0))*ph,
   ix:px=>V.x0+(px-P.l)/pw*(V.x1-V.x0),iy:py=>V.y0+(1-(py-P.t)/ph)*(V.y1-V.y0)};
 }
-function axes(f,bg){
+function axes(f,bg,dim){
  const{ctx,W,H,P,pw,ph,V,X,Y}=f;ctx.clearRect(0,0,W,H);
  if(bg){ctx.save();ctx.beginPath();ctx.rect(P.l,P.t,pw,ph);ctx.clip();bg(f);ctx.restore()}
  const small=pw<300;ctx.font='12px Inter,sans-serif';ctx.lineWidth=1;
  const xs=[],ys=[];
  for(let v=Math.ceil(V.x0/V.sx)*V.sx;v<=V.x1+1e-9;v+=V.sx)xs.push(+v.toFixed(6));
  for(let v=Math.ceil(V.y0/V.sy)*V.sy;v<=V.y1+1e-9;v+=V.sy)ys.push(+v.toFixed(6));
- ctx.strokeStyle=css('--grid');ctx.beginPath();
+ ctx.strokeStyle=dim?'rgba(255,255,255,.13)':css('--grid');ctx.beginPath();
  xs.forEach(v=>{ctx.moveTo(X(v)+.5,P.t);ctx.lineTo(X(v)+.5,P.t+ph)});
  ys.forEach(v=>{ctx.moveTo(P.l,Y(v)+.5);ctx.lineTo(P.l+pw,Y(v)+.5)});ctx.stroke();
+ if(dim){ctx.strokeStyle='rgba(255,255,255,.35)';ctx.beginPath();if(V.x0<=0&&V.x1>=0){ctx.moveTo(X(0)+.5,P.t);ctx.lineTo(X(0)+.5,P.t+ph)}if(V.y0<=0&&V.y1>=0){ctx.moveTo(P.l,Y(0)+.5);ctx.lineTo(P.l+pw,Y(0)+.5)}ctx.stroke()}
  ctx.strokeStyle=css('--axis');ctx.beginPath();
  if(V.x0<=0&&V.x1>=0){ctx.moveTo(X(0)+.5,P.t);ctx.lineTo(X(0)+.5,P.t+ph)}
  if(V.y0<=0&&V.y1>=0){ctx.moveTo(P.l,Y(0)+.5);ctx.lineTo(P.l+pw,Y(0)+.5)}
@@ -376,19 +382,25 @@ function respImg(){const g=rc.getContext('2d'),im=g.createImageData(N,N),c=dark(
   im.data[o]=c[0];im.data[o+1]=c[1];im.data[o+2]=c[2];im.data[o+3]=v>=F.thr?Math.round(70+185*v):Math.round(45*v)}
  g.putImageData(im,0,0);rDirty=false}
 function accMax(){let m=0;for(let k=0;k<acc.length;k++)if(acc[k]>m)m=acc[k];return m}
-function accImg(m){const g=ac.getContext('2d'),im=g.createImageData(NA,NA),c=dark()?[139,149,255]:[29,43,216];
- for(let r=0;r<NA;r++)for(let k=0;k<NA;k++){const v=acc[(NA-1-r)*NA+k];if(v<=0)continue;const o=(r*NA+k)*4;
-  im.data[o]=c[0];im.data[o+1]=c[1];im.data[o+2]=c[2];im.data[o+3]=Math.round(235*Math.sqrt(v/m))}
+// "inferno"-style colour ramp: black → purple → red → orange → pale yellow
+const LUT=(()=>{const st=[[0,0,0,4],[.13,27,12,65],[.25,74,12,107],[.38,120,28,109],[.5,165,44,96],[.63,207,68,70],[.75,237,105,37],[.88,251,155,6],[1,252,255,164]],o=new Uint8Array(256*3);
+ for(let i=0;i<256;i++){const t=i/255;let a=0;while(a<st.length-2&&t>st[a+1][0])a++;const p=st[a],q=st[a+1],u=(t-p[0])/(q[0]-p[0]);
+  for(let c=0;c<3;c++)o[i*3+c]=Math.round(p[c+1]+(q[c+1]-p[c+1])*u)}return o})();
+const scl=(v,m)=>{const sc=$('hscale').value,t=Math.max(0,v/m);return sc==='lin'?t:sc==='log'?Math.log1p(99*t)/Math.log(100):Math.sqrt(t)};
+function accImg(m){const g=ac.getContext('2d'),im=g.createImageData(NA,NA),d=im.data;
+ for(let r=0;r<NA;r++)for(let k=0;k<NA;k++){const i=Math.min(255,Math.round(255*scl(acc[(NA-1-r)*NA+k],m))),o=(r*NA+k)*4;
+  d[o]=LUT[i*3];d[o+1]=LUT[i*3+1];d[o+2]=LUT[i*3+2];d[o+3]=255}
  g.putImageData(im,0,0)}
 function drawH(){
- const f=frame(hc,HV[S.mode]),{ctx,X,Y}=f,m=$('showacc').checked&&voters?accMax():0;
+ const f=frame(hc,HV[S.mode]),{ctx,X,Y}=f,m=$('showacc').checked&&voters?accMax():0;S.amax=m;
  if(m)accImg(m);
- axes(f,m?(g=>g.ctx.drawImage(ac,g.P.l,g.P.t,g.pw,g.ph)):null);
- S.pins.forEach(pt=>dual(f,pt,css('--mute'),1.3));
+ $('legend').hidden=!m;if(m)$('lmax').textContent=fmt(m,m<10?1:0);
+ axes(f,m?(g=>{g.ctx.imageSmoothingEnabled=true;g.ctx.drawImage(ac,g.P.l,g.P.t,g.pw,g.ph)}):null,!!m);
+ S.pins.forEach(pt=>dual(f,pt,m?'rgba(255,255,255,.55)':css('--mute'),1.3));
  if(S.hovI&&S.click==='pin')dual(f,S.hovI,css('--acc'),2,[6,5]);
  S.pts.forEach((p,i)=>{const h=toH(p);if(!h)return;
   const sel=i===S.sel;dot(ctx,X(h.x),Y(h.y),sel?8:6,p.c,sel?css('--ink'):css('--plot'))});
- if(S.hovH&&!S.drag){const h=toH(S.hovH);if(h){ctx.globalAlpha=.5;dot(ctx,X(h.x),Y(h.y),6,css('--acc'));ctx.globalAlpha=1}}
+ if(S.hovH&&!S.drag){const h=toH(S.hovH);if(h){ctx.globalAlpha=m?.9:.5;dot(ctx,X(h.x),Y(h.y),6,m?'rgba(255,255,255,.85)':css('--acc'),m?'#000':null);ctx.globalAlpha=1}}
  ctx.restore();
 }
 function drawPaint(g){if(!painted)return;if(pDirty)paintImg();g.ctx.imageSmoothingEnabled=false;g.ctx.drawImage(pc,g.P.l,g.P.t,g.pw,g.ph);g.ctx.imageSmoothingEnabled=true}
@@ -414,7 +426,7 @@ function readouts(){
  if(p){const q=toWB(p);
   h=S.mode==='wb'?(q?`<b>w = ${fmt(q.w)}, b = ${fmt(q.b)}</b> → ${eqn(p)}`:`<b>vertical line</b> → ${eqn(p)}`)
    :`<b>θ = ${fmt(p.t/D2R,1)}°, ρ = ${fmt(p.r)}</b> → x·cos ${fmt(p.t/D2R,1)}° + y·sin ${fmt(p.t/D2R,1)}° = ${fmt(p.r)}`;
-  h+=`<span class="n">${S.hovH?'Preview — click to add':'Selected line'}</span>`}
+  h+=`<span class="n">${S.hovH?'Preview — click to add':'Selected line'}${S.hovH&&S.amax&&S.hb>=0?` · votes here ${fmt(acc[S.hb],1)} (${Math.round(100*acc[S.hb]/S.amax)}% of the peak)`:''}</span>`}
  else h='<span class="n">Click to place a point.</span>';
  if(S.mode==='wb'){const off=S.pts.filter(p=>{const q=toH(p);return!q||q.x<HV.wb.x0||q.x>HV.wb.x1||q.y<HV.wb.y0||q.y>HV.wb.y1}).length;
   if(off)h+=`<span class="n">${off} line${off>1?'s are':' is'} outside this view (vertical or too steep). Switch to θ, ρ to see ${off>1?'them':'it'}.</span>`}
@@ -454,9 +466,10 @@ hc.addEventListener('pointerdown',e=>{const V=HV[S.mode],q=pos(hc,e,V),i=hit(q.p
 hc.addEventListener('pointermove',e=>{const V=HV[S.mode],q=pos(hc,e,V);
  const x=Math.min(V.x1,Math.max(V.x0,snapv(q.x,V.snx))),y=Math.min(V.y1,Math.max(V.y0,snapv(q.y,V.sny)));
  if(S.drag&&S.sel>=0){const p=fromH(S.mode==='tr'?Math.min(x,179.99):x,y);S.pts[S.sel].t=p.t;S.pts[S.sel].r=p.r;all();return}
+ S.hb=q.x>=V.x0&&q.x<V.x1&&q.y>=V.y0&&q.y<V.y1?Math.floor((q.y-V.y0)/(V.y1-V.y0)*NA)*NA+Math.floor((q.x-V.x0)/(V.x1-V.x0)*NA):-1;
  S.hovH=hit(q.px,q.py,q.f)>=0?null:fromH(x,y);all()});
 hc.addEventListener('pointerup',()=>{if(S.drag){S.drag=false;table()}});
-hc.addEventListener('pointerleave',()=>{if(!S.drag){S.hovH=null;all()}});
+hc.addEventListener('pointerleave',()=>{S.hb=-1;if(!S.drag){S.hovH=null;all()}});
 
 const ipt=q=>S.click!=='pin'?{x:q.x,y:q.y}:{x:snapv(q.x,.5),y:snapv(q.y,.5)};
 ic.addEventListener('pointermove',e=>{const q=pos(ic,e,IV),pt=ipt(q);
@@ -482,7 +495,7 @@ $('m-wb').onclick=()=>setMode('wb');$('m-tr').onclick=()=>setMode('tr');
 $('snap').onchange=all;$('inter').onchange=all;
 $('undo').onclick=undo;$('clear').onclick=()=>{push();S.pts=[];S.pins=[];S.sel=-1;paint.fill(0);painted=0;pDirty=true;recompute();full()};
 $('clearpaint').onclick=()=>{push();paint.fill(0);painted=0;pDirty=true;recompute();all()};
-$('showacc').onchange=all;
+$('showacc').onchange=all;$('hscale').onchange=all;
 $('brush').oninput=e=>{S.brush=+e.target.value;all()};
 $('peak').onclick=()=>{if(!voters)return;const V=HV[S.mode],near=S.pts.map(toH).filter(Boolean).map(h=>[Math.floor((h.x-V.x0)/(V.x1-V.x0)*NA),Math.floor((h.y-V.y0)/(V.y1-V.y0)*NA)]);
  let bi=-1,bv=0;for(let b=0;b<NA;b++)for(let k=0;k<NA;k++){const v=acc[b*NA+k];if(v<=bv)continue;if(near.some(([nk,nb])=>Math.abs(nk-k)<=9&&Math.abs(nb-b)<=9))continue;bv=v;bi=b*NA+k}
