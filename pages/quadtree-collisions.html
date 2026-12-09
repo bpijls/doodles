@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quadtree explained: faster collision checks</title>
+<meta name="description" content="Bouncing balls show why checking every pair is slow, and how a grid and a quadtree cut the work. Inspect checks, see the data structures and code, and race the three methods.">
+<meta name="keywords" content="algorithms, quadtree, collision detection, data structures, education">
+<style>
+:root{
+  --bg:#f6f7fb; --card:#ffffff; --ink:#17203a; --muted:#5b6480; --line:#e3e6ef;
+  --naive:#f97316; --grid:#0d9488; --quad:#7c3aed; --hit:#e11d48; --sel:#db2777;
+  --code:#0f172a;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
+header h1{font-size:clamp(1.4rem,4vw,2.1rem);margin:.2em 0 .3em;line-height:1.2}
+header p{margin:.4em 0;color:var(--muted);max-width:760px}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px;padding:0;list-style:none}
+.steps li{background:#eef0f7;border-radius:999px;padding:4px 10px;font-size:.85rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.layout{display:grid;gap:14px}
+@media(min-width:960px){.layout{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs button{flex:1;border:2px solid var(--line);background:#fff;border-radius:10px;padding:9px 6px;font-weight:650;font-size:.95rem;cursor:pointer;color:var(--ink)}
+.tabs button[data-mode=naive].on{border-color:var(--naive);background:#fff4ec;color:#9a3d06}
+.tabs button[data-mode=grid].on{border-color:var(--grid);background:#e9f8f6;color:#08635b}
+.tabs button[data-mode=quadtree].on{border-color:var(--quad);background:#f3edff;color:#4c1d95}
+.stage{position:relative;border-radius:10px;overflow:hidden;background:#0b1220;touch-action:manipulation}
+#sim{display:block;width:100%;cursor:pointer}
+.hint{position:absolute;top:8px;left:8px;background:rgba(255,255,255,.12);color:#e2e8f0;font-size:.8rem;padding:3px 8px;border-radius:6px;pointer-events:none}
+#buildMsg{position:absolute;left:8px;right:8px;bottom:8px;background:rgba(15,23,42,.88);color:#fff;font-size:.9rem;padding:7px 10px;border-radius:8px;display:none}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 11px;font-size:.88rem;cursor:pointer;color:var(--ink)}
+.btn:hover{background:#f1f3f9}
+.btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+label.chk{font-size:.86rem;display:flex;align-items:center;gap:4px;margin-right:6px}
+.sliders{display:grid;gap:8px 16px;margin-top:12px}
+@media(min-width:560px){.sliders{grid-template-columns:1fr 1fr}}
+.sliders label{font-size:.85rem;display:block}
+.sliders label b{float:right;font-variant-numeric:tabular-nums}
+.sliders input{width:100%}
+.sliders small{color:var(--muted);display:block;font-size:.75rem;line-height:1.3}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:#f6f7fb;border-radius:10px;padding:8px}
+.stat .v{font-size:1.25rem;font-weight:700;font-variant-numeric:tabular-nums}
+.stat .l{font-size:.72rem;color:var(--muted);line-height:1.25}
+.meter{height:10px;background:#eef0f7;border-radius:5px;margin:10px 0 4px;overflow:hidden}
+.meter div{height:100%;width:0;border-radius:5px;transition:width .2s}
+.cmp{margin-top:12px}
+.cmp h4{margin:0 0 6px;font-size:.9rem}
+.cmp .r{display:grid;grid-template-columns:72px 1fr 96px;gap:6px;align-items:center;font-size:.82rem;margin:3px 0}
+.cmp .bar{height:12px;background:#eef0f7;border-radius:4px;overflow:hidden}
+.cmp .bar div{height:100%}
+.cmp .num{text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:.78rem;color:var(--muted)}
+#explain h3{margin:.1em 0 .4em}
+#explain p,#explain li{font-size:.93rem}
+#explain ol{padding-left:1.2em;margin:.3em 0}
+.bigo{background:#f3f5fb;border-left:4px solid var(--ink);padding:6px 10px;border-radius:4px}
+.try{background:#fffbea;border-left:4px solid #eab308;padding:6px 10px;border-radius:4px}
+.warn{background:#fff1f2;border-left:4px solid var(--hit);padding:6px 10px;border-radius:4px}
+table.small{border-collapse:collapse;font-size:.85rem;font-variant-numeric:tabular-nums}
+table.small td,table.small th{padding:2px 10px 2px 0;text-align:right}
+table.small th{color:var(--muted);font-weight:600}
+h2{font-size:1.2rem;margin:.1em 0 .5em}
+#dataCanvas{width:100%;display:block;background:#0b1220;border-radius:10px}
+.dataGrid{display:grid;gap:14px}
+@media(min-width:960px){.dataGrid{grid-template-columns:1fr 1fr}}
+pre{margin:0;overflow:auto;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+#dataText{background:#f6f7fb;border-radius:10px;padding:10px;max-height:340px}
+#dataText .hl{color:var(--sel);font-weight:700}
+#dataText .dim{color:#8a91a8}
+.code{background:var(--code);color:#e2e8f0;border-radius:10px;padding:12px;margin:6px 0 12px}
+.code .k{color:#c4b5fd}.code .c{color:#7dd3a8;font-style:italic}.code .s{color:#fcd34d}.code .n{color:#fda4af}
+.code .hl{background:#facc15;color:#111;border-radius:3px;padding:0 2px;font-weight:700}
+.codeTitle{font-weight:650;font-size:.9rem;margin-top:6px}
+.codeTitle span{color:var(--muted);font-weight:400}
+#chart{width:100%;display:block}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.82rem;margin:6px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+#raceTable{overflow:auto}
+dl.gl dt{font-weight:650;margin-top:6px}
+dl.gl dd{margin:0 0 0 0;color:var(--muted);font-size:.9rem}
+footer{color:var(--muted);font-size:.8rem;text-align:center;padding:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Why a particle game slows down, and how a quadtree fixes it</h1>
+  <p>Hundreds of balls bounce around in a box. Every frame, the computer has to find out which balls are touching. The obvious way is to compare every ball with every other ball, but that quickly becomes a huge amount of work.</p>
+  <p>Below, the <b>same balls</b> are handled in three ways. Switch between them and watch how many checks each one needs.</p>
+  <ul class="steps">
+    <li>1. Start with <b>Naive</b></li>
+    <li>2. Tap a ball to see what it is compared with</li>
+    <li>3. Switch to <b>Grid</b> and <b>Quadtree</b></li>
+    <li>4. Run the race at the bottom</li>
+  </ul>
+</header>
+
+<div class="layout">
+  <!-- LEFT: simulation -->
+  <section class="card">
+    <div class="tabs" id="tabs">
+      <button data-mode="naive" class="on">Naive</button>
+      <button data-mode="grid">Grid</button>
+      <button data-mode="quadtree">Quadtree</button>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="sim"></canvas>
+      <div class="hint" id="hint">Tap a ball to inspect it</div>
+      <div id="buildMsg"></div>
+    </div>
+    <div class="row">
+      <button class="btn primary" id="playBtn">❚❚ Pause</button>
+      <button class="btn" id="stepBtn">Step ›</button>
+      <button class="btn" id="buildBtn" style="display:none">▶ Build step by step</button>
+      <button class="btn" id="randBtn">Pick a random ball</button>
+    </div>
+    <div class="row">
+      <button class="btn" data-scn="spread">Spread out</button>
+      <button class="btn" data-scn="crowd">One crowd</button>
+      <button class="btn" data-scn="two">Two crowds</button>
+      <label class="chk"><input type="checkbox" id="gravity"> Gravity</label>
+      <label class="chk"><input type="checkbox" id="lines" checked> Check lines</label>
+      <label class="chk"><input type="checkbox" id="struct" checked> Show cells/boxes</label>
+    </div>
+    <div class="sliders">
+      <label>Number of balls (n) <b id="nVal"></b><input type="range" id="n" min="10" max="3000" step="10" value="300"></label>
+      <label>Ball radius <b id="rVal"></b><input type="range" id="r" min="2" max="16" step="1" value="6"><small id="rNote"></small></label>
+      <label>Speed <b id="spVal"></b><input type="range" id="sp" min="0" max="4" step="0.1" value="1"></label>
+      <label class="onlyGrid">Grid cell size <b id="cellVal"></b><input type="range" id="cell" min="6" max="150" step="1" value="24"><small id="cellNote"></small></label>
+      <label class="onlyQuad">Box capacity <b id="capVal"></b><input type="range" id="cap" min="1" max="16" step="1" value="4"><small>A box splits into 4 when it holds more balls than this.</small></label>
+      <label class="onlyQuad">Max depth <b id="depVal"></b><input type="range" id="dep" min="1" max="10" step="1" value="7"><small>How many times boxes may split. Stops endless splitting.</small></label>
+    </div>
+  </section>
+
+  <!-- RIGHT: numbers + explanation -->
+  <div>
+    <section class="card">
+      <div class="stats">
+        <div class="stat"><div class="v" id="sN">0</div><div class="l">balls (n)</div></div>
+        <div class="stat"><div class="v" id="sChecks">0</div><div class="l">pair checks this frame</div></div>
+        <div class="stat"><div class="v" id="sNaive">0</div><div class="l">naive would need<br>n×(n−1)/2</div></div>
+        <div class="stat"><div class="v" id="sPct">100%</div><div class="l">of the naive work</div></div>
+        <div class="stat"><div class="v" id="sMs">0</div><div class="l">ms spent finding collisions</div></div>
+        <div class="stat"><div class="v" id="sFps">0</div><div class="l">frames per second (<span id="sHits">0</span> collisions)</div></div>
+      </div>
+      <div class="meter"><div id="meter"></div></div>
+      <div class="note">A <b>pair check</b> = measuring the distance between two balls to see if they touch.</div>
+      <div class="cmp">
+        <h4>Live comparison: same balls, all three methods</h4>
+        <div id="cmp"></div>
+      </div>
+    </section>
+    <section class="card" id="explain"></section>
+  </div>
+</div>
+
+<!-- DATA STRUCTURE -->
+<section class="card">
+  <h2 id="dataTitle">The data structure</h2>
+  <p class="note" id="dataCaption"></p>
+  <div class="dataGrid">
+    <canvas id="dataCanvas"></canvas>
+    <pre id="dataText"></pre>
+  </div>
+</section>
+
+<!-- CODE -->
+<section class="card">
+  <h2>The code</h2>
+  <p class="note">This is the actual JavaScript running on this page, read straight from the functions themselves. The yellow <span style="background:#facc15;padding:0 3px;border-radius:3px">checks++</span> marks the work being counted. <code>W</code> × <code>H</code> is the size of the box (800 × 600).</p>
+  <div id="code"></div>
+  <details>
+    <summary class="codeTitle">Shared by all three methods: the particle and the touch test</summary>
+    <div id="codeShared"></div>
+  </details>
+</section>
+
+<!-- RACE -->
+<section class="card">
+  <h2>The race: what happens when n doubles?</h2>
+  <p>Each method gets fresh random balls: 100, 200, 400, 800, 1,600 and 3,200. Each time, the number of balls <b>doubles</b>. Watch how fast each line climbs.</p>
+  <p class="note">To keep it fair, the balls get smaller as there are more of them, so the box is always equally crowded (like zooming out on a bigger game world). The grid always uses its best cell size here: one ball wide.</p>
+  <div class="row">
+    <button class="btn primary" id="raceBtn">▶ Run the race</button>
+    <label class="chk"><input type="radio" name="metric" value="checks" checked> pair checks</label>
+    <label class="chk"><input type="radio" name="metric" value="ms"> time (ms)</label>
+    <label class="chk"><input type="checkbox" id="logScale"> log scale</label>
+  </div>
+  <div class="legend">
+    <span><i style="background:var(--naive)"></i>Naive O(n²)</span>
+    <span><i style="background:var(--grid)"></i>Grid ≈ O(n)</span>
+    <span><i style="background:var(--quad)"></i>Quadtree ≈ O(n log n)</span>
+  </div>
+  <canvas id="chart"></canvas>
+  <p id="raceTakeaway"></p>
+  <div id="raceTable"></div>
+</section>
+
+<section class="card">
+  <h2>Words used on this page</h2>
+  <dl class="gl">
+    <dt>Pair check</dt><dd>Measuring the distance between two balls to see whether they touch.</dd>
+    <dt>Cell</dt><dd>One square of the grid. It holds a list (array) of the balls whose centre is inside it.</dd>
+    <dt>Node / box</dt><dd>One rectangle in the quadtree. A node either holds balls (a <i>leaf</i>) or has exactly four children: NW, NE, SW, SE.</dd>
+    <dt>Root</dt><dd>The very first node, covering the whole box. Every search starts here.</dd>
+    <dt>Capacity</dt><dd>How many balls a node may hold before it splits into four.</dd>
+    <dt>Depth</dt><dd>How many splits down from the root a node is. The root has depth 0.</dd>
+    <dt>O(n²), O(n), O(n log n)</dt><dd>"Big-O" says how the work grows when n grows. O(n²): double n → 4× the work. O(n): double n → 2× the work. O(n log n): a little more than 2×.</dd>
+    <dt>log n</dt><dd>Roughly: how many times you can split something in half (or in four) before it's tiny. For 1,000 balls a quadtree needs only about 5 levels.</dd>
+  </dl>
+</section>
+
+<footer>One HTML file, plain JavaScript, no libraries.</footer>
+</div>
+
+<script>
+// =====================================================================
+//  The algorithms (these exact functions are shown in "The code")
+// =====================================================================
+const W = 800, H = 600;
+
+class Particle {
+  constructor(id, x, y, vx, vy, r) {
+    this.id = id;               // unique number 0, 1, 2, ...
+    this.x = x; this.y = y;     // position of the centre
+    this.vx = vx; this.vy = vy; // velocity (how far it moves per frame)
+    this.r = r;                 // radius
+    this.hit = 0;               // > 0 just after a collision (for drawing)
+  }
+}
+
+function overlaps(a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const minDist = a.r + b.r;
+  // compare squared distances: no slow square root needed
+  return dx * dx + dy * dy < minDist * minDist;
+}
+
+function naiveCollisions(particles, onCollision) {
+  let checks = 0;
+  for (let i = 0; i < particles.length; i++) {
+    // start at i + 1 so each pair is checked only once
+    for (let j = i + 1; j < particles.length; j++) {
+      checks++;
+      if (overlaps(particles[i], particles[j])) onCollision(particles[i], particles[j]);
+    }
+  }
+  return checks; // always n * (n - 1) / 2
+}
+
+class Grid {
+  constructor(width, height, cellSize) {
+    this.cellSize = cellSize;
+    this.cols = Math.ceil(width / cellSize);
+    this.rows = Math.ceil(height / cellSize);
+    // one flat array of lists: cell (col, row) lives at index row * cols + col
+    this.cells = [];
+    for (let i = 0; i < this.cols * this.rows; i++) this.cells.push([]);
+  }
+  colOf(x) { return Math.min(this.cols - 1, Math.max(0, Math.floor(x / this.cellSize))); }
+  rowOf(y) { return Math.min(this.rows - 1, Math.max(0, Math.floor(y / this.cellSize))); }
+  insert(p) {
+    this.cells[this.rowOf(p.y) * this.cols + this.colOf(p.x)].push(p);
+  }
+}
+
+function gridCollisions(particles, cellSize, onCollision) {
+  // step 1: drop every particle into its cell (one step per particle)
+  const grid = new Grid(W, H, cellSize);
+  for (const p of particles) grid.insert(p);
+
+  // step 2: each particle only looks at nearby cells
+  let checks = 0;
+  for (const p of particles) {
+    // how many cells away can a touching particle be? (1 if cells >= diameter)
+    const reach = Math.ceil(2 * p.r / cellSize);
+    const col = grid.colOf(p.x), row = grid.rowOf(p.y);
+    for (let r = row - reach; r <= row + reach; r++) {
+      for (let c = col - reach; c <= col + reach; c++) {
+        if (r < 0 || c < 0 || r >= grid.rows || c >= grid.cols) continue;
+        for (const q of grid.cells[r * grid.cols + c]) {
+          if (q.id <= p.id) continue; // each pair only once
+          checks++;
+          if (overlaps(p, q)) onCollision(p, q);
+        }
+      }
+    }
+  }
+  return { checks, grid };
+}
+
+class Rect {
+  constructor(x, y, w, h) { this.x = x; this.y = y; this.w = w; this.h = h; }
+  contains(p) {
+    return p.x >= this.x && p.x < this.x + this.w &&
+           p.y >= this.y && p.y < this.y + this.h;
+  }
+  intersects(o) {
+    return !(o.x > this.x + this.w || o.x + o.w < this.x ||
+             o.y > this.y + this.h || o.y + o.h < this.y);
+  }
+}
+
+class QuadTree {
+  constructor(boundary, capacity, maxDepth, depth = 0) {
+    this.boundary = boundary;   // the Rect this node covers
+    this.capacity = capacity;   // max particles before splitting
+    this.maxDepth = maxDepth;
+    this.depth = depth;
+    this.points = [];           // particles (only in leaves)
+    this.children = null;       // null, or [NW, NE, SW, SE]
+  }
+
+  insert(p) {
+    if (!this.boundary.contains(p)) return false; // not my area
+    if (this.children === null) {
+      if (this.points.length < this.capacity || this.depth >= this.maxDepth) {
+        this.points.push(p);
+        return true;
+      }
+      this.subdivide(); // full: split into four
+    }
+    for (const child of this.children) if (child.insert(p)) return true;
+    return false;
+  }
+
+  subdivide() {
+    const { x, y, w, h } = this.boundary;
+    const hw = w / 2, hh = h / 2, d = this.depth + 1;
+    const make = (cx, cy) => new QuadTree(new Rect(cx, cy, hw, hh), this.capacity, this.maxDepth, d);
+    this.children = [make(x, y), make(x + hw, y), make(x, y + hh), make(x + hw, y + hh)];
+    // move my particles down into the children
+    for (const p of this.points) {
+      for (const child of this.children) if (child.insert(p)) break;
+    }
+    this.points = [];
+  }
+
+  query(range, found = []) {
+    // the trick: a box that misses the range is skipped with everything inside
+    if (!this.boundary.intersects(range)) return found;
+    if (this.children === null) {
+      for (const p of this.points) if (range.contains(p)) found.push(p);
+    } else {
+      for (const child of this.children) child.query(range, found);
+    }
+    return found;
+  }
+}
+
+function quadtreeCollisions(particles, capacity, maxDepth, onCollision) {
+  // step 1: build the tree
+  const tree = new QuadTree(new Rect(0, 0, W, H), capacity, maxDepth);
+  for (const p of particles) tree.insert(p);
+
+  // step 2: each particle searches a small square around itself
+  let checks = 0;
+  for (const p of particles) {
+    const reach = 2 * p.r; // a touching centre is at most 2r away
+    const range = new Rect(p.x - reach, p.y - reach, 2 * reach, 2 * reach);
+    for (const q of tree.query(range)) {
+      if (q.id <= p.id) continue; // each pair only once
+      checks++;
+      if (overlaps(p, q)) onCollision(p, q);
+    }
+  }
+  return { checks, tree };
+}
+
+// =====================================================================
+//  Everything below is the page: simulation, drawing, UI
+// =====================================================================
+const $ = s => document.querySelector(s);
+const fmt = v => Math.round(v).toLocaleString('en-US');
+const COL = { naive: '#f97316', grid: '#14b8a6', quadtree: '#a78bfa' };
+const QNAMES = ['NW', 'NE', 'SW', 'SE'];
+
+const S = {
+  mode: 'naive', n: 300, r: 6, speed: 1, cell: 24, cap: 4, maxDepth: 7,
+  gravity: false, running: true, lines: true, struct: true, selected: null, scenario: 'spread'
+};
+let particles = [];
+let lastGrid = null, lastTree = null, lastChecks = 0;
+let collisionsNow = 0, collisionPairs = [];
+let collMs = 0, fps = 60;
+let build = null;
+
+function maxRadiusFor(n) { return Math.max(2, Math.floor(Math.sqrt(0.33 * W * H / (n * Math.PI)))); }
+function radius() { return Math.min(S.r, maxRadiusFor(S.n)); }
+
+function randomPos(scn, r) {
+  if (scn === 'crowd' || scn === 'two') {
+    const cx = scn === 'two' ? (Math.random() < 0.5 ? W * 0.27 : W * 0.73) : W / 2;
+    const groups = scn === 'two' ? 2 : 1;
+    const R = Math.min(260, Math.sqrt(S.n / groups * r * r / 0.55) + 10);
+    const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * R;
+    return [cx + Math.cos(a) * d, H / 2 + Math.sin(a) * d];
+  }
+  return [r + Math.random() * (W - 2 * r), r + Math.random() * (H - 2 * r)];
+}
+function newParticle(id, scn) {
+  const r = radius();
+  const [x, y] = randomPos(scn, r);
+  const a = Math.random() * Math.PI * 2, s = 0.4 + Math.random() * 1.2;
+  return new Particle(id, Math.min(W - r, Math.max(r, x)), Math.min(H - r, Math.max(r, y)), Math.cos(a) * s, Math.sin(a) * s, r);
+}
+function resetParticles(scn) {
+  S.scenario = scn;
+  particles = [];
+  for (let i = 0; i < S.n; i++) particles.push(newParticle(i, scn));
+  S.selected = null;
+  detect(markHit);
+}
+function setCount(n) {
+  S.n = n;
+  while (particles.length < n) particles.push(newParticle(particles.length, 'spread'));
+  particles.length = n; // ids stay 0..n-1
+  if (S.selected && S.selected.id >= n) S.selected = null;
+  const r = radius();
+  for (const p of particles) p.r = r;
+}
+
+// ---------- collision response ----------
+function markHit(a, b) {
+  collisionsNow++;
+  if (collisionPairs.length < 20000) collisionPairs.push(a.id, b.id);
+  a.hit = b.hit = 1;
+}
+function bounce(a, b) {
+  markHit(a, b);
+  let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+  let nx = 1, ny = 0;
+  if (d > 1e-6) { nx = dx / d; ny = dy / d; }
+  const push = (a.r + b.r - d) / 2;
+  a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
+  const rel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+  if (rel > 0) { a.vx -= rel * nx; a.vy -= rel * ny; b.vx += rel * nx; b.vy += rel * ny; }
+}
+
+function detect(onCollision) {
+  collisionsNow = 0; collisionPairs = [];
+  const t0 = performance.now();
+  if (S.mode === 'naive') lastChecks = naiveCollisions(particles, onCollision);
+  else if (S.mode === 'grid') { const res = gridCollisions(particles, S.cell, onCollision); lastChecks = res.checks; lastGrid = res.grid; }
+  else { const res = quadtreeCollisions(particles, S.cap, S.maxDepth, onCollision); lastChecks = res.checks; lastTree = res.tree; }
+  collMs = collMs * 0.85 + (performance.now() - t0) * 0.15;
+}
+
+function simulate(dt) {
+  const k = dt * S.speed;
+  for (const p of particles) {
+    if (S.gravity) { p.vy += 0.12 * k; p.vx *= 0.999; p.vy *= 0.999; }
+    p.x += p.vx * k; p.y += p.vy * k;
+    if (p.x < p.r) { p.x = p.r; p.vx = Math.abs(p.vx); }
+    if (p.x > W - p.r) { p.x = W - p.r; p.vx = -Math.abs(p.vx); }
+    if (p.y < p.r) { p.y = p.r; p.vy = Math.abs(p.vy); }
+    if (p.y > H - p.r) { p.y = H - p.r; p.vy = -Math.abs(p.vy) * (S.gravity ? 0.85 : 1); }
+    p.hit = Math.max(0, p.hit - 0.06 * dt);
+  }
+  detect(bounce);
+}
+
+// ---------- inspecting one particle ----------
+function inspect(p) {
+  const out = { cand: [], cells: [], nodes: [], range: null };
+  if (S.mode === 'naive') {
+    for (const q of particles) if (q !== p) out.cand.push(q);
+  } else if (S.mode === 'grid' && lastGrid) {
+    const g = lastGrid, reach = Math.ceil(2 * p.r / g.cellSize);
+    const col = g.colOf(p.x), row = g.rowOf(p.y);
+    for (let r = row - reach; r <= row + reach; r++)
+      for (let c = col - reach; c <= col + reach; c++) {
+        if (r < 0 || c < 0 || r >= g.rows || c >= g.cols) continue;
+        const idx = r * g.cols + c;
+        out.cells.push(idx);
+        for (const q of g.cells[idx]) if (q !== p) out.cand.push(q);
+      }
+  } else if (S.mode === 'quadtree' && lastTree) {
+    const reach = 2 * p.r;
+    const range = new Rect(p.x - reach, p.y - reach, 2 * reach, 2 * reach);
+    out.range = range;
+    (function walk(node) {
+      const hit = node.boundary.intersects(range);
+      out.nodes.push({ node, hit });
+      if (!hit) return;
+      if (node.children) node.children.forEach(walk);
+      else for (const q of node.points) if (q !== p && range.contains(q)) out.cand.push(q);
+    })(lastTree);
+  }
+  return out;
+}
+function leafPath(tree, p) {
+  const path = [];
+  (function find(node) {
+    path.push(node);
+    if (!node.children) { if (node.points.includes(p)) return true; path.pop(); return false; }
+    for (const c of node.children) if (find(c)) return true;
+    path.pop(); return false;
+  })(tree);
+  return path;
+}
+function treeStats(tree) {
+  const s = { nodes: 0, leaves: 0, empty: 0, depth: 0, fullest: 0 };
+  (function walk(n) {
+    s.nodes++; s.depth = Math.max(s.depth, n.depth);
+    if (!n.children) { s.leaves++; if (!n.points.length) s.empty++; s.fullest = Math.max(s.fullest, n.points.length); }
+    else n.children.forEach(walk);
+  })(tree);
+  return s;
+}
+
+// ---------- canvas setup ----------
+const sim = $('#sim'), ctx = sim.getContext('2d');
+const dataCanvas = $('#dataCanvas'), dctx = dataCanvas.getContext('2d');
+const chart = $('#chart'), cctx = chart.getContext('2d');
+let scale = 1, dpr = 1;
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  const w = $('#stage').clientWidth;
+  scale = w / W;
+  sim.width = Math.round(w * dpr); sim.height = Math.round(w * 0.75 * dpr);
+  sim.style.height = (w * 0.75) + 'px';
+  const dw = dataCanvas.clientWidth || 300, dh = Math.min(360, Math.max(220, dw * 0.6));
+  dataCanvas.width = Math.round(dw * dpr); dataCanvas.height = Math.round(dh * dpr); dataCanvas.style.height = dh + 'px';
+  const cw = chart.clientWidth || 300, ch = Math.min(340, Math.max(240, cw * 0.45));
+  chart.width = Math.round(cw * dpr); chart.height = Math.round(ch * dpr); chart.style.height = ch + 'px';
+  drawData(); drawChart();
+}
+
+// ---------- drawing the simulation ----------
+function drawGridLines(g, px) {
+  ctx.strokeStyle = 'rgba(45,212,191,0.28)'; ctx.lineWidth = px;
+  ctx.beginPath();
+  for (let c = 1; c < g.cols; c++) { ctx.moveTo(c * g.cellSize, 0); ctx.lineTo(c * g.cellSize, H); }
+  for (let r = 1; r < g.rows; r++) { ctx.moveTo(0, r * g.cellSize); ctx.lineTo(W, r * g.cellSize); }
+  ctx.stroke();
+}
+function drawQuad(tree, px) {
+  ctx.strokeStyle = 'rgba(167,139,250,0.6)'; ctx.lineWidth = px;
+  ctx.beginPath();
+  (function walk(n) {
+    if (n.children) {
+      const b = n.boundary;
+      ctx.moveTo(b.x + b.w / 2, b.y); ctx.lineTo(b.x + b.w / 2, b.y + b.h);
+      ctx.moveTo(b.x, b.y + b.h / 2); ctx.lineTo(b.x + b.w, b.y + b.h / 2);
+      n.children.forEach(walk);
+    }
+  })(tree);
+  ctx.stroke();
+}
+function drawParticles(px, info, upto) {
+  const sel = S.selected;
+  const cand = info ? new Set(info.cand) : null;
+  const dimOthers = !!info;
+  // normal balls in one batch
+  ctx.fillStyle = dimOthers ? 'rgba(125,211,252,0.28)' : '#7dd3fc';
+  ctx.beginPath();
+  const n = upto === undefined ? particles.length : upto;
+  for (let i = 0; i < n; i++) {
+    const p = particles[i];
+    if (p.hit > 0.05 || (cand && cand.has(p)) || p === sel) continue;
+    ctx.moveTo(p.x + p.r, p.y); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+  }
+  ctx.fill();
+  for (let i = 0; i < n; i++) {
+    const p = particles[i];
+    if (p === sel) continue;
+    const isC = cand && cand.has(p);
+    if (p.hit > 0.05) {
+      ctx.fillStyle = `rgba(250,204,21,${(dimOthers && !isC) ? 0.35 : 0.35 + 0.65 * p.hit})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    } else if (isC) {
+      ctx.fillStyle = '#e0f2fe';
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  if (sel) {
+    ctx.fillStyle = '#f472b6';
+    ctx.beginPath(); ctx.arc(sel.x, sel.y, sel.r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 2 * px;
+    ctx.beginPath(); ctx.arc(sel.x, sel.y, sel.r + 6 * px, 0, Math.PI * 2); ctx.stroke();
+  }
+}
+function draw() {
+  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
+  ctx.fillStyle = '#0b1220'; ctx.fillRect(0, 0, W, H);
+  const px = 1 / scale;
+  if (build) return drawBuild(px);
+  const sel = S.selected;
+  const info = sel ? inspect(sel) : null;
+
+  if (S.mode === 'grid' && lastGrid) {
+    if (info) {
+      ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, 0, W, H);
+      const g = lastGrid;
+      for (const idx of info.cells) {
+        const c = idx % g.cols, r = Math.floor(idx / g.cols);
+        ctx.fillStyle = 'rgba(45,212,191,0.22)';
+        ctx.fillRect(c * g.cellSize, r * g.cellSize, g.cellSize, g.cellSize);
+      }
+    }
+    if (S.struct) drawGridLines(lastGrid, px);
+  }
+  if (S.mode === 'quadtree' && lastTree) {
+    if (info) {
+      for (const { node, hit } of info.nodes) {
+        const b = node.boundary;
+        if (!hit) { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(b.x, b.y, b.w, b.h); }
+        else if (!node.children) { ctx.fillStyle = 'rgba(167,139,250,0.22)'; ctx.fillRect(b.x, b.y, b.w, b.h); }
+      }
+    }
+    if (S.struct) drawQuad(lastTree, px);
+    if (info) {
+      for (const { node, hit } of info.nodes) if (hit) {
+        const b = node.boundary;
+        ctx.strokeStyle = 'rgba(244,114,182,0.75)'; ctx.lineWidth = 1.5 * px;
+        ctx.strokeRect(b.x, b.y, b.w, b.h);
+      }
+      const r = info.range;
+      ctx.setLineDash([4 * px, 3 * px]); ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.5 * px;
+      ctx.strokeRect(r.x, r.y, r.w, r.h); ctx.setLineDash([]);
+    }
+  }
+  if (S.mode === 'naive' && info) { ctx.fillStyle = 'rgba(249,115,22,0.07)'; ctx.fillRect(0, 0, W, H); }
+
+  if (info && S.lines) {
+    ctx.strokeStyle = S.mode === 'naive' ? 'rgba(251,146,60,0.35)' : S.mode === 'grid' ? 'rgba(45,212,191,0.7)' : 'rgba(196,181,253,0.85)';
+    ctx.lineWidth = px;
+    ctx.beginPath();
+    for (const q of info.cand) { ctx.moveTo(sel.x, sel.y); ctx.lineTo(q.x, q.y); }
+    ctx.stroke();
+    ctx.strokeStyle = '#fb7185'; ctx.lineWidth = 3 * px; ctx.beginPath();
+    for (const q of info.cand) if (overlaps(sel, q)) { ctx.moveTo(sel.x, sel.y); ctx.lineTo(q.x, q.y); }
+    ctx.stroke();
+  }
+  drawParticles(px, info);
+}
+
+// ---------- build step by step ----------
+function startBuild() {
+  if (S.mode === 'naive') return;
+  S.selected = null;
+  build = {
+    i: 0, acc: 0, wasRunning: S.running, current: null, flash: null, splitAt: -1, doneAt: 0, splits: 0,
+    s: S.mode === 'grid' ? new Grid(W, H, S.cell) : new QuadTree(new Rect(0, 0, W, H), S.cap, S.maxDepth)
+  };
+  S.running = false; syncPlay();
+  $('#buildBtn').textContent = '■ Stop building';
+  $('#buildMsg').style.display = 'block';
+  $('#buildMsg').textContent = S.mode === 'grid' ? 'An empty grid. Balls are dropped in one by one…' : 'One empty box: the root. Balls are added one by one…';
+}
+function endBuild() {
+  if (!build) return;
+  S.running = build.wasRunning; build = null; syncPlay();
+  $('#buildBtn').textContent = '▶ Build step by step';
+  $('#buildMsg').style.display = 'none';
+  detect(markHit);
+}
+function countNodes(t) { let c = 1; if (t.children) for (const ch of t.children) c += countNodes(ch); return c; }
+function insertOne() {
+  const p = particles[build.i++];
+  build.current = p;
+  const s = build.s;
+  let msg;
+  if (s instanceof Grid) {
+    s.insert(p);
+    const c = s.colOf(p.x), r = s.rowOf(p.y), idx = r * s.cols + c;
+    build.flash = { cell: idx };
+    msg = `Ball #${p.id} → column ${c}, row ${r} → cells[${idx}] now holds ${s.cells[idx].length}`;
+  } else {
+    const before = countNodes(s);
+    s.insert(p);
+    const leaf = leafPath(s, p).pop();
+    build.flash = { node: leaf };
+    if (countNodes(s) > before) {
+      build.splits++; build.splitAt = performance.now();
+      msg = `Ball #${p.id}: the box was full (${S.cap}) → split into 4 smaller boxes! Now at depth ${leaf.depth}.`;
+    } else {
+      msg = `Ball #${p.id} → box at depth ${leaf.depth} (${leaf.points.length}/${S.cap})`;
+    }
+  }
+  $('#buildMsg').textContent = `${build.i}/${particles.length}  ·  ${msg}`;
+}
+function stepBuild(dtMs) {
+  if (build.doneAt) { if (performance.now() - build.doneAt > 2600) endBuild(); return; }
+  const per = Math.max(3, Math.min(450, 16000 / particles.length));
+  build.acc += dtMs;
+  while (build.acc >= per && build.i < particles.length) { build.acc -= per; insertOne(); }
+  if (build.i >= particles.length) {
+    build.doneAt = performance.now();
+    $('#buildMsg').textContent = build.s instanceof Grid
+      ? `Done: ${particles.length} balls sorted into ${build.s.cells.length} cells, one step per ball.`
+      : `Done: ${build.splits} splits, ${countNodes(build.s)} boxes. Small boxes where it's crowded, big boxes where it's empty.`;
+  }
+}
+function drawBuild(px) {
+  const s = build.s;
+  if (s instanceof Grid) {
+    if (build.flash) {
+      const c = build.flash.cell % s.cols, r = Math.floor(build.flash.cell / s.cols);
+      ctx.fillStyle = 'rgba(45,212,191,0.45)'; ctx.fillRect(c * s.cellSize, r * s.cellSize, s.cellSize, s.cellSize);
+    }
+    drawGridLines(s, px);
+  } else {
+    if (build.flash) {
+      const b = build.flash.node.boundary;
+      const fresh = performance.now() - build.splitAt < 350;
+      ctx.fillStyle = fresh ? 'rgba(244,114,182,0.45)' : 'rgba(167,139,250,0.35)';
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+    }
+    drawQuad(s, px);
+    ctx.strokeStyle = 'rgba(167,139,250,0.6)'; ctx.lineWidth = px; ctx.strokeRect(0, 0, W, H);
+  }
+  // not yet added: faint outlines
+  ctx.strokeStyle = 'rgba(148,163,184,0.25)'; ctx.lineWidth = px; ctx.beginPath();
+  for (let i = build.i; i < particles.length; i++) { const p = particles[i]; ctx.moveTo(p.x + p.r, p.y); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); }
+  ctx.stroke();
+  ctx.fillStyle = '#7dd3fc'; ctx.beginPath();
+  for (let i = 0; i < build.i; i++) { const p = particles[i]; ctx.moveTo(p.x + p.r, p.y); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); }
+  ctx.fill();
+  const c = build.current;
+  if (c) {
+    ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(c.x, c.y, c.r + 3 * px, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+// ---------- data structure panel ----------
+function drawData() {
+  const w = dataCanvas.width / dpr, h = dataCanvas.height / dpr;
+  dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  dctx.fillStyle = '#0b1220'; dctx.fillRect(0, 0, w, h);
+  dctx.font = '11px system-ui, sans-serif';
+  if (S.mode === 'naive') drawPairMatrix(w, h);
+  else if (S.mode === 'grid' && lastGrid) drawHeatmap(w, h);
+  else if (S.mode === 'quadtree' && lastTree) drawTreeDiagram(w, h);
+  updateDataText();
+}
+function drawPairMatrix(w, h) {
+  const n = particles.length, L = Math.min(w, h) - 36, ox = (w - L) / 2 + 8, oy = 22;
+  dctx.fillStyle = 'rgba(249,115,22,0.55)';
+  dctx.beginPath(); dctx.moveTo(ox, oy); dctx.lineTo(ox + L, oy); dctx.lineTo(ox + L, oy + L); dctx.closePath(); dctx.fill();
+  dctx.strokeStyle = 'rgba(148,163,184,0.5)'; dctx.strokeRect(ox, oy, L, L);
+  dctx.fillStyle = '#cbd5e1';
+  dctx.fillText('j →', ox + L / 2 - 8, oy - 7);
+  dctx.save(); dctx.translate(ox - 8, oy + L / 2); dctx.rotate(-Math.PI / 2); dctx.fillText('i →', -8, 0); dctx.restore();
+  const sel = S.selected;
+  if (sel) {
+    const t = sel.id / n * L;
+    dctx.strokeStyle = '#f472b6'; dctx.lineWidth = 2;
+    dctx.beginPath(); dctx.moveTo(ox + t, oy + t); dctx.lineTo(ox + L, oy + t);
+    dctx.moveTo(ox + t, oy); dctx.lineTo(ox + t, oy + t); dctx.stroke(); dctx.lineWidth = 1;
+  }
+  dctx.fillStyle = '#fde047';
+  const dot = Math.max(2, L / n);
+  for (let k = 0; k < collisionPairs.length; k += 2) {
+    const i = Math.min(collisionPairs[k], collisionPairs[k + 1]), j = Math.max(collisionPairs[k], collisionPairs[k + 1]);
+    dctx.fillRect(ox + j / n * L - dot / 2, oy + i / n * L - dot / 2, dot, dot);
+  }
+  dctx.fillStyle = '#e2e8f0';
+  dctx.fillText(`orange = ${fmt(n * (n - 1) / 2)} pairs checked`, 8, h - 8);
+}
+function drawHeatmap(w, h) {
+  const g = lastGrid, cs = Math.min((w - 16) / g.cols, (h - 34) / g.rows);
+  const ox = (w - cs * g.cols) / 2, oy = 8;
+  let max = 1; for (const c of g.cells) max = Math.max(max, c.length);
+  for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) {
+    const k = g.cells[r * g.cols + c].length;
+    dctx.fillStyle = k ? `rgba(45,212,191,${0.2 + 0.8 * k / max})` : '#131c31';
+    dctx.fillRect(ox + c * cs, oy + r * cs, Math.max(1, cs - (cs > 4 ? 1 : 0)), Math.max(1, cs - (cs > 4 ? 1 : 0)));
+  }
+  if (S.selected) {
+    const info = inspect(S.selected);
+    dctx.strokeStyle = '#f472b6'; dctx.lineWidth = 1.5;
+    for (const idx of info.cells) dctx.strokeRect(ox + (idx % g.cols) * cs, oy + Math.floor(idx / g.cols) * cs, cs, cs);
+  }
+  dctx.fillStyle = '#e2e8f0';
+  dctx.fillText(`${g.cols} × ${g.rows} cells · brighter = more balls (max ${max} in one cell)`, 8, h - 8);
+}
+function drawTreeDiagram(w, h) {
+  const t = lastTree, st = treeStats(t);
+  const levels = Math.max(1, st.depth);
+  const top = 18, rowH = Math.min(52, (h - top - 30) / levels);
+  const path = S.selected ? new Set(leafPath(t, S.selected)) : new Set();
+  const pos = new Map();
+  (function lay(n, x0, x1) {
+    pos.set(n, [(x0 + x1) / 2, top + n.depth * rowH]);
+    if (n.children) n.children.forEach((c, i) => lay(c, x0 + (x1 - x0) * i / 4, x0 + (x1 - x0) * (i + 1) / 4));
+  })(t, 8, w - 8);
+  // edges
+  dctx.lineWidth = 1;
+  for (const [n, [x, y]] of pos) if (n.children) for (const c of n.children) {
+    const [cx, cy] = pos.get(c);
+    const onPath = path.has(c);
+    dctx.strokeStyle = onPath ? '#f472b6' : 'rgba(167,139,250,0.35)';
+    dctx.lineWidth = onPath ? 2.5 : 1;
+    dctx.beginPath(); dctx.moveTo(x, y); dctx.lineTo(cx, cy); dctx.stroke();
+  }
+  // nodes
+  for (const [n, [x, y]] of pos) {
+    const onPath = path.has(n);
+    let rad = Math.max(1.5, 6 - n.depth * 0.7);
+    if (onPath) rad += 2;
+    dctx.beginPath(); dctx.arc(x, y, rad, 0, Math.PI * 2);
+    if (n.children) { dctx.fillStyle = onPath ? '#f472b6' : '#4c1d95'; dctx.fill(); dctx.strokeStyle = '#a78bfa'; dctx.stroke(); }
+    else if (n.points.length) { dctx.fillStyle = onPath ? '#f472b6' : `rgba(196,181,253,${0.35 + 0.65 * Math.min(1, n.points.length / S.cap)})`; dctx.fill(); }
+    else { dctx.strokeStyle = 'rgba(148,163,184,0.45)'; dctx.stroke(); }
+  }
+  dctx.fillStyle = '#e2e8f0';
+  const [rx, ry] = pos.get(t); dctx.fillText('root', rx + 9, ry + 4);
+  if (t.children) t.children.forEach((c, i) => { const [x, y] = pos.get(c); dctx.fillText(QNAMES[i], x - 8, y + 17); });
+  dctx.fillText(`${st.nodes} nodes · ${st.leaves} leaves (${st.empty} empty) · deepest level ${st.depth}`, 8, h - 8);
+}
+function pfmt(p) { return `{ id: ${p.id}, x: ${p.x.toFixed(1)}, y: ${p.y.toFixed(1)}, vx: ${p.vx.toFixed(2)}, vy: ${p.vy.toFixed(2)}, r: ${p.r} }`; }
+function rfmt(b) { return `x:${Math.round(b.x)} y:${Math.round(b.y)} ${Math.round(b.w)}×${Math.round(b.h)}`; }
+function ids(list, max = 12) {
+  const s = list.slice(0, max).map(p => (p === S.selected ? `<span class="hl">#${p.id}</span>` : '#' + p.id)).join(', ');
+  return '[' + s + (list.length > max ? `, … +${list.length - max}` : '') + ']';
+}
+function updateDataText() {
+  const sel = S.selected, el = $('#dataText');
+  let t = '';
+  if (S.mode === 'naive') {
+    $('#dataTitle').textContent = 'The data structure: one plain list';
+    $('#dataCaption').innerHTML = 'All balls live in one array. The triangle is the table of every possible pair: row <i>i</i>, column <i>j</i>. Naive fills in the whole triangle, every frame. Yellow dots = pairs that actually touch. Notice how few there are.';
+    t += `<span class="dim">// ${particles.length} items, nothing else</span>\nparticles = [\n`;
+    particles.slice(0, 6).forEach(p => t += '  ' + (p === sel ? `<span class="hl">${pfmt(p)}</span>` : pfmt(p)) + ',\n');
+    if (sel && sel.id >= 6) t += `  …\n  <span class="hl">${pfmt(sel)}</span>,\n`;
+    t += `  … ${fmt(Math.max(0, particles.length - 6))} more\n]\n\n`;
+    if (sel) t += `#${sel.id} is checked against <b>all ${fmt(particles.length - 1)}</b> other balls,\neven the ones on the far side of the box.\n`;
+    t += `\nTotal pairs: ${fmt(particles.length)} × ${fmt(particles.length - 1)} / 2 = <b>${fmt(particles.length * (particles.length - 1) / 2)}</b>`;
+  } else if (S.mode === 'grid' && lastGrid) {
+    const g = lastGrid;
+    $('#dataTitle').textContent = 'The data structure: a grid of buckets';
+    $('#dataCaption').innerHTML = 'The grid is one array with a small list ("bucket") per cell. The heatmap shows how many balls are in each bucket right now. Pink outline = the cells the selected ball looks in.';
+    const used = g.cells.filter(c => c.length).length;
+    t += `grid.cellSize = ${g.cellSize}\ngrid.cols = ceil(800 / ${g.cellSize}) = ${g.cols}\ngrid.rows = ceil(600 / ${g.cellSize}) = ${g.rows}\n`;
+    t += `grid.cells  = array of ${fmt(g.cells.length)} lists  <span class="dim">(${Math.round(100 - used / g.cells.length * 100)}% empty)</span>\n\n`;
+    if (sel) {
+      const c = g.colOf(sel.x), r = g.rowOf(sel.y), info = inspect(sel);
+      t += `<span class="hl">#${sel.id}</span> at x ${sel.x.toFixed(0)}, y ${sel.y.toFixed(0)}\n  col = floor(${sel.x.toFixed(0)} / ${g.cellSize}) = ${c}\n  row = floor(${sel.y.toFixed(0)} / ${g.cellSize}) = ${r}\n  index = ${r} × ${g.cols} + ${c} = ${r * g.cols + c}\n\nIt looks in ${info.cells.length} cells:\n`;
+      info.cells.slice(0, 25).forEach(idx => t += `  cells[${idx}] = ${ids(g.cells[idx], 8)}\n`);
+      if (info.cells.length > 25) t += `  … ${info.cells.length - 25} more cells\n`;
+      t += `\n→ ${info.cand.length} candidates instead of ${fmt(particles.length - 1)}`;
+    } else {
+      t += 'First buckets:\n';
+      let shown = 0;
+      for (let i = 0; i < g.cells.length && shown < 8; i++) if (g.cells[i].length) { t += `  cells[${i}] = ${ids(g.cells[i], 8)}\n`; shown++; }
+      t += '\n<span class="dim">Tap a ball to see which buckets it reads.</span>';
+    }
+  } else if (lastTree) {
+    const st = treeStats(lastTree);
+    $('#dataTitle').textContent = 'The data structure: a tree of boxes';
+    $('#dataCaption').innerHTML = 'Each dot is a node (a box). The root at the top covers everything; each split gives exactly 4 children, one row lower. Filled dots are leaves holding balls, hollow dots are empty leaves. Pink = the path from the root down to the selected ball.';
+    t += `nodes: ${st.nodes}   leaves: ${st.leaves}   deepest: ${st.depth}   capacity: ${S.cap}\n\n`;
+    if (sel) {
+      const path = leafPath(lastTree, sel);
+      path.forEach((n, d) => {
+        const name = d === 0 ? 'root' : QNAMES[path[d - 1].children.indexOf(n)];
+        t += `${'  '.repeat(d)}${d ? '└ ' : ''}<b>${name}</b>  ${rfmt(n.boundary)}  ${n.children ? '<span class="dim">→ 4 children</span>' : ''}\n`;
+      });
+      const leaf = path[path.length - 1];
+      t += `${'  '.repeat(path.length)}points: ${ids(leaf.points)}\n\n`;
+      const info = inspect(sel), opened = info.nodes.filter(x => x.hit).length;
+      t += `The search for #${sel.id} opened ${opened} of ${st.nodes} boxes\nand skipped the rest without looking inside.\n→ ${info.cand.length} candidates instead of ${fmt(particles.length - 1)}`;
+    } else {
+      const show = (n, d, name) => {
+        if (d > 2) return;
+        t += `${'  '.repeat(d)}${d ? '└ ' : ''}<b>${name}</b> ${rfmt(n.boundary)} ${n.children ? '' : 'points: ' + ids(n.points, 6)}\n`;
+        if (n.children) n.children.forEach((c, i) => show(c, d + 1, QNAMES[i]));
+      };
+      show(lastTree, 0, 'root');
+      t += '<span class="dim">  … (first 3 levels)\n\nTap a ball to see its path from the root.</span>';
+    }
+  }
+  el.innerHTML = t;
+}
+
+// ---------- stats ----------
+function updateStats() {
+  const n = particles.length, naive = n * (n - 1) / 2;
+  $('#sN').textContent = fmt(n);
+  $('#sChecks').textContent = fmt(lastChecks);
+  $('#sNaive').textContent = fmt(naive);
+  const pct = naive ? lastChecks / naive * 100 : 100;
+  $('#sPct').textContent = pct >= 10 ? Math.round(pct) + '%' : pct.toFixed(pct < 1 ? 2 : 1) + '%';
+  $('#sMs').textContent = collMs.toFixed(collMs < 10 ? 2 : 1);
+  $('#sFps').textContent = Math.round(fps);
+  $('#sHits').textContent = fmt(collisionsNow);
+  const m = $('#meter'); m.style.width = Math.max(0.5, pct) + '%'; m.style.background = COL[S.mode];
+}
+function liveCompare() {
+  const n = particles.length, noop = () => {};
+  const vals = {
+    naive: n * (n - 1) / 2,
+    grid: gridCollisions(particles, S.cell, noop).checks,
+    quadtree: quadtreeCollisions(particles, S.cap, S.maxDepth, noop).checks
+  };
+  const max = Math.max(1, vals.naive);
+  let html = '';
+  for (const k of ['naive', 'grid', 'quadtree']) {
+    const f = vals[k] ? vals.naive / vals[k] : 0;
+    html += `<div class="r"><span style="font-weight:${k === S.mode ? 700 : 400}">${k === 'quadtree' ? 'Quadtree' : k[0].toUpperCase() + k.slice(1)}</span>
+      <div class="bar"><div style="width:${Math.max(0.6, vals[k] / max * 100)}%;background:${COL[k]}"></div></div>
+      <span class="num">${fmt(vals[k])}${k !== 'naive' && f ? `<br><span class="note">${f >= 10 ? fmt(f) : f.toFixed(1)}× fewer</span>` : ''}</span></div>`;
+  }
+  $('#cmp').innerHTML = html;
+}
+
+// ---------- explanation + code ----------
+const EXPLAIN = {
+  naive: `<h3>Naive: everyone checks everyone</h3>
+    <p>Each ball asks every other ball: "are we touching?"</p>
+    <p>It's like a class where every student shakes hands with every other student: 30 students means 435 handshakes. With <b>n</b> balls there are <b>n × (n − 1) / 2</b> pairs.</p>
+    <table class="small"><tr><th>balls</th><th>pair checks</th></tr><tr><td>10</td><td>45</td></tr><tr><td>100</td><td>4,950</td></tr><tr><td>1,000</td><td>499,500</td></tr><tr><td>10,000</td><td>49,995,000</td></tr></table>
+    <p class="bigo">Double the balls and the work becomes about <b>4×</b> as big. Computer scientists write this as <b>O(n²)</b>, "order n squared".</p>
+    <p class="try"><b>Try:</b> tap a ball. A line goes to every ball it is checked against. Then drag the slider to 3,000 balls and watch the frames per second drop.</p>`,
+  grid: `<h3>Grid: only look at your neighbours</h3>
+    <ol><li>Cover the box with equal squares (cells), like floor tiles.</li>
+    <li>Drop each ball into the cell where its centre is. That's one quick step per ball.</li>
+    <li>Each ball only checks the balls in its own cell and the 8 cells around it.</li></ol>
+    <p>Two balls that are far apart are never compared at all.</p>
+    <p class="bigo">When the balls are spread out evenly, the work grows about as fast as n: <b>O(n)</b>. Double the balls → about <b>2×</b> the work.</p>
+    <p class="warn"><b>Weak spots:</b> you have to pick a good cell size. Too small → each ball must look in many cells. Too big → many balls per cell. And when everyone crowds together, a few cells get very full and you're back to naive inside them. Try "One crowd" or turn on gravity.</p>
+    <p class="try"><b>Try:</b> "Build step by step", then tap a ball and play with the cell size.</p>`,
+  quadtree: `<h3>Quadtree: a grid that adapts</h3>
+    <ol><li>Start with one big box: the <b>root</b>.</li>
+    <li>Put balls into it. When a box holds more than its <b>capacity</b>, split it into four equal boxes: NW, NE, SW, SE ("quad" means four). Its balls move down into those children.</li>
+    <li>Keep going. Crowded places get many small boxes; empty places stay one big box.</li>
+    <li>To find neighbours, a ball searches with a small square around itself (yellow dashes). Any box that doesn't overlap that square is skipped, <b>together with everything inside it</b>, without looking.</li></ol>
+    <p class="bigo">Building the tree: about <b>O(n log n)</b>. One search: about <b>log n</b> steps down the tree plus the few balls nearby. So it stays fast, even when balls crowd together.</p>
+    <p class="try"><b>Try:</b> press "Build step by step" to watch boxes split. Tap a ball: the dark areas are boxes the search skipped. Then try "One crowd" and compare with the grid.</p>`
+};
+const CODE = {
+  naive: [['Algorithm', 'two loops over the same list', naiveCollisions]],
+  grid: [['Data structure', 'the Grid', Grid], ['Algorithm', 'build, then look around', gridCollisions]],
+  quadtree: [['Data structure', 'a rectangle', Rect], ['Data structure', 'the QuadTree', QuadTree], ['Algorithm', 'build, then search', quadtreeCollisions]]
+};
+function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function highlight(src) {
+  const re = /(\/\/[^\n]*)|('(?:[^'\\]|\\.)*')|(checks\+\+)|\b(class|constructor|const|let|for|of|if|else|return|new|function|continue|break|null|true|false|this)\b|\b(\d+(?:\.\d+)?)\b/g;
+  let out = '', last = 0, m;
+  while ((m = re.exec(src))) {
+    const cls = m[1] ? 'c' : m[2] ? 's' : m[3] ? 'hl' : m[4] ? 'k' : 'n';
+    out += esc(src.slice(last, m.index)) + `<span class="${cls}">${esc(m[0])}</span>`;
+    last = re.lastIndex;
+  }
+  return out + esc(src.slice(last));
+}
+function codeBlock([a, b, fn]) { return `<div class="codeTitle">${a} <span>· ${b}</span></div><pre class="code">${highlight(fn.toString())}</pre>`; }
+function renderExplainAndCode() {
+  $('#explain').innerHTML = EXPLAIN[S.mode];
+  $('#code').innerHTML = CODE[S.mode].map(codeBlock).join('');
+}
+$('#codeShared').innerHTML = codeBlock(['Data', 'one ball', Particle]) + codeBlock(['Test', 'do two balls touch?', overlaps]);
+
+// ---------- race ----------
+let race = [], racing = false;
+function raceParticles(n) {
+  // shrink balls as n grows so the box stays equally crowded (like zooming out on a bigger world)
+  const r = 8 * Math.sqrt(100 / n), ps = [];
+  for (let i = 0; i < n; i++) ps.push(new Particle(i, r + Math.random() * (W - 2 * r), r + Math.random() * (H - 2 * r), 0, 0, r));
+  return ps;
+}
+function timeIt(fn) {
+  let reps = 0, res; const t0 = performance.now();
+  do { res = fn(); reps++; } while (performance.now() - t0 < 60 && reps < 40);
+  return [res, (performance.now() - t0) / reps];
+}
+async function runRace() {
+  if (racing) return;
+  racing = true; race = []; $('#raceBtn').disabled = true; $('#raceBtn').textContent = 'Racing…';
+  const noop = () => {};
+  for (const n of [100, 200, 400, 800, 1600, 3200]) {
+    const ps = raceParticles(n);
+    const [cn, tn] = timeIt(() => naiveCollisions(ps, noop));
+    const [cg, tg] = timeIt(() => gridCollisions(ps, 2 * ps[0].r, noop).checks);
+    const [cq, tq] = timeIt(() => quadtreeCollisions(ps, S.cap, S.maxDepth, noop).checks);
+    race.push({ n, naive: [cn, tn], grid: [cg, tg], quadtree: [cq, tq] });
+    drawChart(); raceTableHtml();
+    await new Promise(r => setTimeout(r, 30));
+  }
+  const L = race[race.length - 1], F = race[race.length - 2];
+  $('#raceTakeaway').innerHTML = `<b>What happened:</b> going from ${fmt(F.n)} to ${fmt(L.n)} balls (2×), naive needed <b>${(L.naive[0] / F.naive[0]).toFixed(1)}×</b> more checks, the grid <b>${(L.grid[0] / F.grid[0]).toFixed(1)}×</b> and the quadtree <b>${(L.quadtree[0] / F.quadtree[0]).toFixed(1)}×</b>. At ${fmt(L.n)} balls the quadtree did <b>${fmt(L.naive[0] / L.quadtree[0])}× fewer</b> checks than naive. Tip: switch to "time (ms)": building the grid or tree costs a little extra, which is why naive can still win when there are very few balls.`;
+  racing = false; $('#raceBtn').disabled = false; $('#raceBtn').textContent = '▶ Run the race again';
+}
+function raceTableHtml() {
+  let h = '<table class="small"><tr><th>balls</th><th>naive checks</th><th>grid</th><th>quadtree</th><th>naive ms</th><th>grid ms</th><th>quad ms</th></tr>';
+  for (const r of race) h += `<tr><td>${fmt(r.n)}</td><td>${fmt(r.naive[0])}</td><td>${fmt(r.grid[0])}</td><td>${fmt(r.quadtree[0])}</td><td>${r.naive[1].toFixed(2)}</td><td>${r.grid[1].toFixed(2)}</td><td>${r.quadtree[1].toFixed(2)}</td></tr>`;
+  $('#raceTable').innerHTML = h + '</table>';
+}
+function niceNum(v) { return v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(v >= 1e4 ? 0 : 1) + 'k' : v < 1 && v > 0 ? v.toFixed(2) : String(Math.round(v * 10) / 10); }
+function drawChart() {
+  const w = chart.width / dpr, h = chart.height / dpr;
+  cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  cctx.clearRect(0, 0, w, h);
+  cctx.font = '11px system-ui, sans-serif';
+  const metric = document.querySelector('input[name=metric]:checked').value === 'ms' ? 1 : 0;
+  const log = $('#logScale').checked;
+  const L = 48, R = 12, T = 10, B = 28, pw = w - L - R, ph = h - T - B;
+  const xs = [100, 200, 400, 800, 1600, 3200];
+  const xPos = i => L + pw * i / (xs.length - 1);
+  let max = 1, min = Infinity;
+  for (const r of race) for (const k of ['naive', 'grid', 'quadtree']) { max = Math.max(max, r[k][metric]); min = Math.min(min, Math.max(1e-3, r[k][metric])); }
+  if (!race.length) { max = metric ? 10 : 5e6; min = metric ? 0.01 : 10; }
+  let yPos, ticks = [];
+  if (log) {
+    const lo = Math.floor(Math.log10(min)), hi = Math.ceil(Math.log10(max));
+    yPos = v => T + ph - (Math.log10(Math.max(v, 10 ** lo)) - lo) / Math.max(1, hi - lo) * ph;
+    for (let e = lo; e <= hi; e++) ticks.push(10 ** e);
+  } else {
+    yPos = v => T + ph - v / max * ph;
+    for (let i = 0; i <= 4; i++) ticks.push(max * i / 4);
+  }
+  cctx.strokeStyle = '#e3e6ef'; cctx.fillStyle = '#5b6480'; cctx.lineWidth = 1;
+  for (const t of ticks) { const y = yPos(t); cctx.beginPath(); cctx.moveTo(L, y); cctx.lineTo(w - R, y); cctx.stroke(); cctx.fillText(niceNum(t), 4, y + 4); }
+  xs.forEach((x, i) => cctx.fillText(fmt(x), xPos(i) - 12, h - 10));
+  cctx.fillText(metric ? 'ms per frame' : 'checks per frame', L + 4, T + 12);
+  if (!race.length) { cctx.fillStyle = '#5b6480'; cctx.font = '14px system-ui'; cctx.fillText('Press "Run the race"', L + pw / 2 - 60, T + ph / 2); return; }
+  const cols = { naive: '#f97316', grid: '#0d9488', quadtree: '#7c3aed' };
+  for (const k of ['naive', 'grid', 'quadtree']) {
+    cctx.strokeStyle = cols[k]; cctx.fillStyle = cols[k]; cctx.lineWidth = 2.5;
+    cctx.beginPath();
+    race.forEach((r, i) => { const x = xPos(i), y = yPos(r[k][metric]); i ? cctx.lineTo(x, y) : cctx.moveTo(x, y); });
+    cctx.stroke();
+    race.forEach((r, i) => { cctx.beginPath(); cctx.arc(xPos(i), yPos(r[k][metric]), 3.5, 0, Math.PI * 2); cctx.fill(); });
+  }
+}
+
+// ---------- UI wiring ----------
+function setMode(m) {
+  if (build) endBuild();
+  S.mode = m;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  document.querySelectorAll('.onlyGrid').forEach(e => e.style.display = m === 'grid' ? '' : 'none');
+  document.querySelectorAll('.onlyQuad').forEach(e => e.style.display = m === 'quadtree' ? '' : 'none');
+  $('#buildBtn').style.display = m === 'naive' ? 'none' : '';
+  detect(markHit);
+  renderExplainAndCode(); drawData(); liveCompare(); updateStats();
+}
+function syncPlay() { $('#playBtn').textContent = S.running ? '❚❚ Pause' : '▶ Play'; }
+function syncLabels() {
+  $('#nVal').textContent = fmt(S.n);
+  const re = radius();
+  $('#rVal').textContent = re;
+  $('#rNote').textContent = re < S.r ? `Limited to ${re} so ${fmt(S.n)} balls fit in the box.` : '';
+  $('#spVal').textContent = S.speed.toFixed(1);
+  $('#cellVal').textContent = S.cell;
+  const reach = Math.ceil(2 * re / S.cell), side = 2 * reach + 1;
+  $('#cellNote').textContent = `Ball diameter ${2 * re} → each ball looks in ${side} × ${side} = ${side * side} cells.`;
+  $('#capVal').textContent = S.cap; $('#depVal').textContent = S.maxDepth;
+}
+function paramChanged() { syncLabels(); if (!S.running) detect(markHit); drawData(); liveCompare(); updateStats(); }
+
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+$('#n').oninput = e => { setCount(+e.target.value); paramChanged(); };
+$('#r').oninput = e => { S.r = +e.target.value; const r = radius(); for (const p of particles) p.r = r; paramChanged(); };
+$('#sp').oninput = e => { S.speed = +e.target.value; syncLabels(); };
+$('#cell').oninput = e => { S.cell = +e.target.value; paramChanged(); };
+$('#cap').oninput = e => { S.cap = +e.target.value; paramChanged(); };
+$('#dep').oninput = e => { S.maxDepth = +e.target.value; paramChanged(); };
+$('#gravity').onchange = e => { S.gravity = e.target.checked; };
+$('#lines').onchange = e => { S.lines = e.target.checked; };
+$('#struct').onchange = e => { S.struct = e.target.checked; };
+$('#playBtn').onclick = () => { if (build) endBuild(); S.running = !S.running; syncPlay(); };
+$('#stepBtn').onclick = () => { if (build) endBuild(); S.running = false; syncPlay(); simulate(1); drawData(); updateStats(); };
+$('#buildBtn').onclick = () => build ? endBuild() : startBuild();
+$('#randBtn').onclick = () => { if (build) return; S.selected = particles[Math.floor(Math.random() * particles.length)]; $('#hint').style.display = 'none'; drawData(); };
+document.querySelectorAll('[data-scn]').forEach(b => b.onclick = () => { if (build) endBuild(); resetParticles(b.dataset.scn); drawData(); liveCompare(); });
+$('#raceBtn').onclick = runRace;
+document.querySelectorAll('input[name=metric]').forEach(r => r.onchange = drawChart);
+$('#logScale').onchange = drawChart;
+
+sim.addEventListener('pointerdown', e => {
+  if (build) return;
+  const rect = sim.getBoundingClientRect();
+  const x = (e.clientX - rect.left) / scale, y = (e.clientY - rect.top) / scale;
+  let best = null, bd = Math.max(18, radius() + 8) ** 2;
+  for (const p of particles) { const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd) { bd = d; best = p; } }
+  S.selected = best === S.selected ? null : best;
+  $('#hint').style.display = 'none';
+  drawData();
+});
+
+// ---------- main loop ----------
+let lastT = performance.now(), lastUi = 0, lastData = 0, lastCmp = 0;
+function frame(now) {
+  const dtMs = Math.min(100, now - lastT); lastT = now;
+  fps = fps * 0.92 + (1000 / Math.max(1, dtMs)) * 0.08;
+  if (build) stepBuild(dtMs);
+  else if (S.running) simulate(Math.min(2, dtMs / 16.67));
+  draw();
+  if (now - lastUi > 150) { updateStats(); lastUi = now; }
+  if (now - lastData > 250 && !build) { drawData(); lastData = now; }
+  if (now - lastCmp > 700 && !build) { liveCompare(); lastCmp = now; }
+  requestAnimationFrame(frame);
+}
+
+window.addEventListener('resize', resize);
+resetParticles('spread');
+syncLabels(); setMode('naive'); resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
