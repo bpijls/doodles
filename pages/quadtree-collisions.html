@@ -71,7 +71,7 @@ h2{font-size:1.2rem;margin:.1em 0 .5em}
 .dataGrid{display:grid;gap:14px}
 @media(min-width:960px){.dataGrid{grid-template-columns:1fr 1fr}}
 pre{margin:0;overflow:auto;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-#dataText{background:#f6f7fb;border-radius:10px;padding:10px;max-height:340px}
+#dataText{background:#f6f7fb;border-radius:10px;padding:10px;max-height:340px;margin-top:10px}
 #dataText .hl{color:var(--sel);font-weight:700}
 #dataText .dim{color:#8a91a8}
 .code{background:var(--code);color:#e2e8f0;border-radius:10px;padding:12px;margin:6px 0 12px}
@@ -178,9 +178,9 @@ dl.gl dd{margin:0 0 0 0;color:var(--muted);font-size:.9rem}
     <div class="head"><h2 id="dataTitle">The data structure</h2><button class="i" data-info="infoData" title="Explain the data structure">i</button></div>
     <div class="info" id="infoData">
       <p class="note" id="dataCaption"></p>
-      <pre id="dataText"></pre>
-    </div>
+      </div>
     <canvas id="dataCanvas"></canvas>
+    <pre id="dataText"></pre>
   </section>
 </div>
 
@@ -549,7 +549,7 @@ function resize() {
   scale = w / W;
   sim.width = Math.round(w * dpr); sim.height = Math.round(w * 0.75 * dpr);
   sim.style.height = (w * 0.75) + 'px';
-  const dw = dataCanvas.clientWidth || 300, dh = Math.min(560, Math.max(240, dw * 0.85));
+  const dw = dataCanvas.clientWidth || 300, dh = Math.min(440, Math.max(220, dw * 0.6));
   dataCanvas.width = Math.round(dw * dpr); dataCanvas.height = Math.round(dh * dpr); dataCanvas.style.height = dh + 'px';
   const cw = chart.clientWidth || 300, ch = Math.min(340, Math.max(240, cw * 0.45));
   chart.width = Math.round(cw * dpr); chart.height = Math.round(ch * dpr); chart.style.height = ch + 'px';
