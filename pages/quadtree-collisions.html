@@ -92,6 +92,9 @@ dl.gl dd{margin:0 0 0 0;color:var(--muted);font-size:.9rem}
 .i.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .tabs button.i{flex:none;align-self:center;width:26px;height:26px;padding:0;border-radius:50%;border:1.5px solid #9aa1b8;background:#fff;color:#5b6480;font:italic 700 13px Georgia,serif}
 .tabs button.i.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tabs button.fsBtn{flex:none;align-self:center;width:30px;height:30px;padding:0;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#5b6480}
+#main.fs{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;padding:10px;max-width:none;margin:0}
+#main.fs .card{margin-bottom:0}
 .info{display:none}
 .info.open{display:block}
 .explainBox{background:#f6f7fb;border-radius:10px;padding:10px 12px;margin-bottom:10px}
@@ -129,7 +132,7 @@ dl.gl dd{margin:0 0 0 0;color:var(--muted);font-size:.9rem}
   </dl>
 </div>
 
-<div class="layout">
+<div class="layout" id="main">
   <!-- LEFT: simulation -->
   <section class="card">
     <div class="tabs" id="tabs">
@@ -137,6 +140,7 @@ dl.gl dd{margin:0 0 0 0;color:var(--muted);font-size:.9rem}
       <button data-mode="grid">Grid</button>
       <button data-mode="quadtree">Quadtree</button>
       <button class="i" data-info="explain" title="How does this method work?">i</button>
+      <button class="fsBtn" id="fsBtn" title="Fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path id="fsIcon" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
     </div>
     <section class="info explainBox" id="explain"></section>
     <div class="stage" id="stage">
@@ -545,7 +549,15 @@ const chart = $('#chart'), cctx = chart.getContext('2d');
 let scale = 1, dpr = 1;
 function resize() {
   dpr = window.devicePixelRatio || 1;
-  const w = $('#stage').clientWidth;
+  const st = $('#stage');
+  st.style.width = '';
+  let w = st.clientWidth;
+  if ($('#main').classList.contains('fs')) {
+    // fit the canvas in the window height, leaving room for the controls
+    const maxH = window.innerHeight - 260;
+    if (w * 0.75 > maxH) w = Math.max(240, maxH / 0.75);
+    st.style.width = w + 'px';
+  }
   scale = w / W;
   sim.width = Math.round(w * dpr); sim.height = Math.round(w * 0.75 * dpr);
   sim.style.height = (w * 0.75) + 'px';
@@ -1132,6 +1144,33 @@ function frame(now) {
 }
 
 window.addEventListener('resize', resize);
+
+// ---------- fullscreen ----------
+function setFullscreen(on) {
+  $('#main').classList.toggle('fs', on);
+  $('#fsIcon').setAttribute('d', on ? 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5' : 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5');
+  $('#fsBtn').title = on ? 'Exit fullscreen' : 'Fullscreen';
+  document.body.style.overflow = on ? 'hidden' : '';
+  resize();
+}
+$('#fsBtn').onclick = () => {
+  const on = !$('#main').classList.contains('fs');
+  const el = document.documentElement;
+  if (on) {
+    setFullscreen(true);
+    // real fullscreen where the browser allows it (not on iPhone); the page layout works either way
+    if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+  } else {
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
+    setFullscreen(false);
+  }
+};
+const fsChanged = () => { if (!document.fullscreenElement && !document.webkitFullscreenElement) setFullscreen(false); else resize(); };
+document.addEventListener('fullscreenchange', fsChanged);
+document.addEventListener('webkitfullscreenchange', fsChanged);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#main').classList.contains('fs')) setFullscreen(false); });
 resetParticles('spread');
 syncLabels(); setMode('naive'); resize();
 requestAnimationFrame(frame);
