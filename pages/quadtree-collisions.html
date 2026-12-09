@@ -83,127 +83,38 @@ pre{margin:0;overflow:auto;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Con
 #raceTable{overflow:auto}
 dl.gl dt{font-weight:650;margin-top:6px}
 dl.gl dd{margin:0 0 0 0;color:var(--muted);font-size:.9rem}
-footer{color:var(--muted);font-size:.8rem;text-align:center;padding:10px}
+.head{display:flex;align-items:center;gap:10px}
+.head h1,.head h2,.head h4{flex:1}
+.i{flex:none;width:24px;height:24px;border-radius:50%;border:1.5px solid #9aa1b8;background:#fff;color:#5b6480;font:italic 700 13px Georgia,serif;cursor:pointer;padding:0;line-height:20px;text-align:center}
+.i:hover{border-color:var(--ink);color:var(--ink)}
+.i.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tabs button.i{flex:none;align-self:center;width:26px;height:26px;padding:0;border-radius:50%;border:1.5px solid #9aa1b8;background:#fff;color:#5b6480;font:italic 700 13px Georgia,serif}
+.tabs button.i.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.info{display:none}
+.info.open{display:block}
+.explainBox{background:#f6f7fb;border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.card-in{background:#f6f7fb;border-radius:10px;padding:8px 12px;margin-top:10px;font-size:.88rem}
+.sliders small{display:none}
+.sliders.open small,.sliders small.keep{display:block}
+#infoData{margin-bottom:10px}
 </style>
 </head>
 <body>
 <div class="wrap">
 
-<header>
-  <h1>Why a particle game slows down, and how a quadtree fixes it</h1>
+<header class="head">
+  <h1>Quadtree: faster collision checks</h1>
+  <button class="i" data-info="infoIntro" title="About">i</button>
+</header>
+<div class="info card" id="infoIntro">
   <p>Hundreds of balls bounce around in a box. Every frame, the computer has to find out which balls are touching. The obvious way is to compare every ball with every other ball, but that quickly becomes a huge amount of work.</p>
-  <p>Below, the <b>same balls</b> are handled in three ways. Switch between them and watch how many checks each one needs.</p>
+  <p>The <b>same balls</b> are handled in three ways. Switch between them and watch how many checks each one needs.</p>
   <ul class="steps">
     <li>1. Start with <b>Naive</b></li>
     <li>2. Tap a ball to see what it is compared with</li>
     <li>3. Switch to <b>Grid</b> and <b>Quadtree</b></li>
     <li>4. Run the race at the bottom</li>
   </ul>
-</header>
-
-<div class="layout">
-  <!-- LEFT: simulation -->
-  <section class="card">
-    <div class="tabs" id="tabs">
-      <button data-mode="naive" class="on">Naive</button>
-      <button data-mode="grid">Grid</button>
-      <button data-mode="quadtree">Quadtree</button>
-    </div>
-    <div class="stage" id="stage">
-      <canvas id="sim"></canvas>
-      <div class="hint" id="hint">Tap a ball to inspect it</div>
-      <div id="buildMsg"></div>
-    </div>
-    <div class="row">
-      <button class="btn primary" id="playBtn">❚❚ Pause</button>
-      <button class="btn" id="stepBtn">Step ›</button>
-      <button class="btn" id="buildBtn" style="display:none">▶ Build step by step</button>
-      <button class="btn" id="randBtn">Pick a random ball</button>
-    </div>
-    <div class="row">
-      <button class="btn" data-scn="spread">Spread out</button>
-      <button class="btn" data-scn="crowd">One crowd</button>
-      <button class="btn" data-scn="two">Two crowds</button>
-      <label class="chk"><input type="checkbox" id="gravity"> Gravity</label>
-      <label class="chk"><input type="checkbox" id="lines" checked> Check lines</label>
-      <label class="chk"><input type="checkbox" id="struct" checked> Show cells/boxes</label>
-    </div>
-    <div class="sliders">
-      <label>Number of balls (n) <b id="nVal"></b><input type="range" id="n" min="10" max="3000" step="10" value="300"></label>
-      <label>Ball radius <b id="rVal"></b><input type="range" id="r" min="2" max="16" step="1" value="6"><small id="rNote"></small></label>
-      <label>Speed <b id="spVal"></b><input type="range" id="sp" min="0" max="4" step="0.1" value="1"></label>
-      <label class="onlyGrid">Grid cell size <b id="cellVal"></b><input type="range" id="cell" min="6" max="150" step="1" value="24"><small id="cellNote"></small></label>
-      <label class="onlyQuad">Box capacity <b id="capVal"></b><input type="range" id="cap" min="1" max="16" step="1" value="4"><small>A box splits into 4 when it holds more balls than this.</small></label>
-      <label class="onlyQuad">Max depth <b id="depVal"></b><input type="range" id="dep" min="1" max="10" step="1" value="7"><small>How many times boxes may split. Stops endless splitting.</small></label>
-    </div>
-  </section>
-
-  <!-- RIGHT: numbers + explanation -->
-  <div>
-    <section class="card">
-      <div class="stats">
-        <div class="stat"><div class="v" id="sN">0</div><div class="l">balls (n)</div></div>
-        <div class="stat"><div class="v" id="sChecks">0</div><div class="l">pair checks this frame</div></div>
-        <div class="stat"><div class="v" id="sNaive">0</div><div class="l">naive would need<br>n×(n−1)/2</div></div>
-        <div class="stat"><div class="v" id="sPct">100%</div><div class="l">of the naive work</div></div>
-        <div class="stat"><div class="v" id="sMs">0</div><div class="l">ms spent finding collisions</div></div>
-        <div class="stat"><div class="v" id="sFps">0</div><div class="l">frames per second (<span id="sHits">0</span> collisions)</div></div>
-      </div>
-      <div class="meter"><div id="meter"></div></div>
-      <div class="note">A <b>pair check</b> = measuring the distance between two balls to see if they touch.</div>
-      <div class="cmp">
-        <h4>Live comparison: same balls, all three methods</h4>
-        <div id="cmp"></div>
-      </div>
-    </section>
-    <section class="card" id="explain"></section>
-  </div>
-</div>
-
-<!-- DATA STRUCTURE -->
-<section class="card">
-  <h2 id="dataTitle">The data structure</h2>
-  <p class="note" id="dataCaption"></p>
-  <div class="dataGrid">
-    <canvas id="dataCanvas"></canvas>
-    <pre id="dataText"></pre>
-  </div>
-</section>
-
-<!-- CODE -->
-<section class="card">
-  <h2>The code</h2>
-  <p class="note">This is the actual JavaScript running on this page, read straight from the functions themselves. The yellow <span style="background:#facc15;padding:0 3px;border-radius:3px">checks++</span> marks the work being counted. <code>W</code> × <code>H</code> is the size of the box (800 × 600).</p>
-  <div id="code"></div>
-  <details>
-    <summary class="codeTitle">Shared by all three methods: the particle and the touch test</summary>
-    <div id="codeShared"></div>
-  </details>
-</section>
-
-<!-- RACE -->
-<section class="card">
-  <h2>The race: what happens when n doubles?</h2>
-  <p>Each method gets fresh random balls: 100, 200, 400, 800, 1,600 and 3,200. Each time, the number of balls <b>doubles</b>. Watch how fast each line climbs.</p>
-  <p class="note">To keep it fair, the balls get smaller as there are more of them, so the box is always equally crowded (like zooming out on a bigger game world). The grid always uses its best cell size here: one ball wide.</p>
-  <div class="row">
-    <button class="btn primary" id="raceBtn">▶ Run the race</button>
-    <label class="chk"><input type="radio" name="metric" value="checks" checked> pair checks</label>
-    <label class="chk"><input type="radio" name="metric" value="ms"> time (ms)</label>
-    <label class="chk"><input type="checkbox" id="logScale"> log scale</label>
-  </div>
-  <div class="legend">
-    <span><i style="background:var(--naive)"></i>Naive O(n²)</span>
-    <span><i style="background:var(--grid)"></i>Grid ≈ O(n)</span>
-    <span><i style="background:var(--quad)"></i>Quadtree ≈ O(n log n)</span>
-  </div>
-  <canvas id="chart"></canvas>
-  <p id="raceTakeaway"></p>
-  <div id="raceTable"></div>
-</section>
-
-<section class="card">
-  <h2>Words used on this page</h2>
   <dl class="gl">
     <dt>Pair check</dt><dd>Measuring the distance between two balls to see whether they touch.</dd>
     <dt>Cell</dt><dd>One square of the grid. It holds a list (array) of the balls whose centre is inside it.</dd>
@@ -214,9 +125,118 @@ footer{color:var(--muted);font-size:.8rem;text-align:center;padding:10px}
     <dt>O(n²), O(n), O(n log n)</dt><dd>"Big-O" says how the work grows when n grows. O(n²): double n → 4× the work. O(n): double n → 2× the work. O(n log n): a little more than 2×.</dd>
     <dt>log n</dt><dd>Roughly: how many times you can split something in half (or in four) before it's tiny. For 1,000 balls a quadtree needs only about 5 levels.</dd>
   </dl>
+</div>
+
+<div class="layout">
+  <!-- LEFT: simulation -->
+  <section class="card">
+    <div class="tabs" id="tabs">
+      <button data-mode="naive" class="on">Naive</button>
+      <button data-mode="grid">Grid</button>
+      <button data-mode="quadtree">Quadtree</button>
+      <button class="i" data-info="explain" title="How does this method work?">i</button>
+    </div>
+    <section class="info explainBox" id="explain"></section>
+    <div class="stage" id="stage">
+      <canvas id="sim"></canvas>
+      <div class="hint" id="hint">Tap a ball</div>
+      <div id="buildMsg"></div>
+    </div>
+    <div class="row">
+      <button class="btn primary" id="playBtn">❚❚ Pause</button>
+      <button class="btn" id="stepBtn">Step ›</button>
+      <button class="btn" id="buildBtn" style="display:none">▶ Build</button>
+      <button class="btn" id="randBtn">Random ball</button>
+    </div>
+    <div class="row">
+      <button class="btn" data-scn="spread">Spread</button>
+      <button class="btn" data-scn="crowd">Crowd</button>
+      <button class="btn" data-scn="two">2 crowds</button>
+      <label class="chk"><input type="checkbox" id="gravity"> Gravity</label>
+      <label class="chk"><input type="checkbox" id="lines" checked> Lines</label>
+      <label class="chk"><input type="checkbox" id="struct" checked> Cells/boxes</label>
+      <button class="i" data-info="sliders" title="What do the controls do?">i</button>
+    </div>
+    <div class="info card-in" id="infoControls">
+      <p><b>Build</b> drops the balls in one at a time so you can watch the grid fill or the boxes split. <b>Random ball</b> or tapping a ball shows every ball it gets checked against (red lines = actually touching). <b>Crowd</b> and <b>Gravity</b> pack balls together: that is where a grid struggles and a quadtree adapts.</p>
+    </div>
+    <div class="sliders" id="sliders">
+      <label>Balls (n) <b id="nVal"></b><input type="range" id="n" min="10" max="3000" step="10" value="300"></label>
+      <label>Radius <b id="rVal"></b><input type="range" id="r" min="2" max="16" step="1" value="6"><small class="keep" id="rNote"></small></label>
+      <label>Speed <b id="spVal"></b><input type="range" id="sp" min="0" max="4" step="0.1" value="1"></label>
+      <label class="onlyGrid">Cell size <b id="cellVal"></b><input type="range" id="cell" min="6" max="150" step="1" value="24"><small id="cellNote"></small></label>
+      <label class="onlyQuad">Capacity <b id="capVal"></b><input type="range" id="cap" min="1" max="16" step="1" value="4"><small>A box splits into 4 when it holds more balls than this.</small></label>
+      <label class="onlyQuad">Max depth <b id="depVal"></b><input type="range" id="dep" min="1" max="10" step="1" value="7"><small>How many times boxes may split. Stops endless splitting.</small></label>
+    </div>
+  </section>
+
+  <!-- RIGHT: numbers -->
+  <div>
+    <section class="card">
+      <div class="stats">
+        <div class="stat"><div class="v" id="sN">0</div><div class="l">balls</div></div>
+        <div class="stat"><div class="v" id="sChecks">0</div><div class="l">checks / frame</div></div>
+        <div class="stat"><div class="v" id="sNaive">0</div><div class="l">naive</div></div>
+        <div class="stat"><div class="v" id="sPct">100%</div><div class="l">of naive</div></div>
+        <div class="stat"><div class="v" id="sMs">0</div><div class="l">ms</div></div>
+        <div class="stat"><div class="v" id="sFps">0</div><div class="l">fps · <span id="sHits">0</span> hits</div></div>
+      </div>
+      <div class="meter"><div id="meter"></div></div>
+      <div class="cmp">
+        <div class="head"><h4>All three, same balls</h4><button class="i" data-info="infoStats" title="What do these numbers mean?">i</button></div>
+        <div class="info note" id="infoStats">
+          <p>A <b>pair check</b> = measuring the distance between two balls to see if they touch. <b>Naive</b> always needs n×(n−1)/2 of them. <b>ms</b> is the time spent finding collisions each frame, <b>hits</b> the number of touching pairs. The bars below run all three methods on the balls you see right now.</p>
+        </div>
+        <div id="cmp"></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- DATA STRUCTURE -->
+<section class="card">
+  <div class="head"><h2 id="dataTitle">The data structure</h2><button class="i" data-info="infoData" title="Explain the data structure">i</button></div>
+  <div class="info" id="infoData">
+    <p class="note" id="dataCaption"></p>
+    <pre id="dataText"></pre>
+  </div>
+  <canvas id="dataCanvas"></canvas>
 </section>
 
-<footer>One HTML file, plain JavaScript, no libraries.</footer>
+<!-- CODE -->
+<section class="card">
+  <div class="head"><h2>The code</h2><button class="i" data-info="infoCode" title="About the code">i</button></div>
+  <p class="info note" id="infoCode">This is the actual JavaScript running on this page, read straight from the functions themselves. The yellow <span style="background:#facc15;padding:0 3px;border-radius:3px">checks++</span> marks the work being counted. <code>W</code> × <code>H</code> is the size of the box (800 × 600).</p>
+  <div id="code"></div>
+  <details>
+    <summary class="codeTitle">Shared: the particle and the touch test</summary>
+    <div id="codeShared"></div>
+  </details>
+</section>
+
+<!-- RACE -->
+<section class="card">
+  <div class="head"><h2>The race</h2><button class="i" data-info="infoRace" title="About the race">i</button></div>
+  <div class="info" id="infoRace">
+    <p>Each method gets fresh random balls: 100, 200, 400, 800, 1,600 and 3,200. Each time, the number of balls <b>doubles</b>. Naive is O(n²): about 4× the work per doubling. Grid is about O(n) and quadtree about O(n log n): roughly 2×.</p>
+    <p class="note">To keep it fair, the balls get smaller as there are more of them, so the box is always equally crowded (like zooming out on a bigger game world). The grid always uses its best cell size here: one ball wide. Switch to "ms": building the grid or tree costs a little extra, which is why naive can still win with very few balls.</p>
+    <div id="raceTable"></div>
+  </div>
+  <div class="row">
+    <button class="btn primary" id="raceBtn">▶ Run</button>
+    <label class="chk"><input type="radio" name="metric" value="checks" checked> checks</label>
+    <label class="chk"><input type="radio" name="metric" value="ms"> ms</label>
+    <label class="chk"><input type="checkbox" id="logScale"> log</label>
+  </div>
+  <div class="legend">
+    <span><i style="background:var(--naive)"></i>Naive</span>
+    <span><i style="background:var(--grid)"></i>Grid</span>
+    <span><i style="background:var(--quad)"></i>Quadtree</span>
+  </div>
+  <canvas id="chart"></canvas>
+  <p id="raceTakeaway" class="note"></p>
+</section>
+
 </div>
 
 <script>
@@ -651,14 +671,14 @@ function startBuild() {
     s: S.mode === 'grid' ? new Grid(W, H, S.cell) : new QuadTree(new Rect(0, 0, W, H), S.cap, S.maxDepth)
   };
   S.running = false; syncPlay();
-  $('#buildBtn').textContent = '■ Stop building';
+  $('#buildBtn').textContent = '■ Stop';
   $('#buildMsg').style.display = 'block';
   $('#buildMsg').textContent = S.mode === 'grid' ? 'An empty grid. Balls are dropped in one by one…' : 'One empty box: the root. Balls are added one by one…';
 }
 function endBuild() {
   if (!build) return;
   S.running = build.wasRunning; build = null; syncPlay();
-  $('#buildBtn').textContent = '▶ Build step by step';
+  $('#buildBtn').textContent = '▶ Build';
   $('#buildMsg').style.display = 'none';
   detect(markHit);
 }
@@ -926,15 +946,15 @@ const EXPLAIN = {
     <li>Each ball only checks the balls in its own cell and the 8 cells around it.</li></ol>
     <p>Two balls that are far apart are never compared at all.</p>
     <p class="bigo">When the balls are spread out evenly, the work grows about as fast as n: <b>O(n)</b>. Double the balls → about <b>2×</b> the work.</p>
-    <p class="warn"><b>Weak spots:</b> you have to pick a good cell size. Too small → each ball must look in many cells. Too big → many balls per cell. And when everyone crowds together, a few cells get very full and you're back to naive inside them. Try "One crowd" or turn on gravity.</p>
-    <p class="try"><b>Try:</b> "Build step by step", then tap a ball and play with the cell size.</p>`,
+    <p class="warn"><b>Weak spots:</b> you have to pick a good cell size. Too small → each ball must look in many cells. Too big → many balls per cell. And when everyone crowds together, a few cells get very full and you're back to naive inside them. Try "Crowd" or turn on gravity.</p>
+    <p class="try"><b>Try:</b> "Build", then tap a ball and play with the cell size.</p>`,
   quadtree: `<h3>Quadtree: a grid that adapts</h3>
     <ol><li>Start with one big box: the <b>root</b>.</li>
     <li>Put balls into it. When a box holds more than its <b>capacity</b>, split it into four equal boxes: NW, NE, SW, SE ("quad" means four). Its balls move down into those children.</li>
     <li>Keep going. Crowded places get many small boxes; empty places stay one big box.</li>
     <li>To find neighbours, a ball searches with a small square around itself (yellow dashes). Any box that doesn't overlap that square is skipped, <b>together with everything inside it</b>, without looking.</li></ol>
     <p class="bigo">Building the tree: about <b>O(n log n)</b>. One search: about <b>log n</b> steps down the tree plus the few balls nearby. So it stays fast, even when balls crowd together.</p>
-    <p class="try"><b>Try:</b> press "Build step by step" to watch boxes split. Tap a ball: the dark areas are boxes the search skipped. Then try "One crowd" and compare with the grid.</p>`
+    <p class="try"><b>Try:</b> press "Build" to watch boxes split. Tap a ball: the dark areas are boxes the search skipped. Then try "Crowd" and compare with the grid.</p>`
 };
 const CODE = {
   naive: [['Algorithm', 'two loops over the same list', naiveCollisions]],
@@ -986,8 +1006,8 @@ async function runRace() {
     await new Promise(r => setTimeout(r, 30));
   }
   const L = race[race.length - 1], F = race[race.length - 2];
-  $('#raceTakeaway').innerHTML = `<b>What happened:</b> going from ${fmt(F.n)} to ${fmt(L.n)} balls (2×), naive needed <b>${(L.naive[0] / F.naive[0]).toFixed(1)}×</b> more checks, the grid <b>${(L.grid[0] / F.grid[0]).toFixed(1)}×</b> and the quadtree <b>${(L.quadtree[0] / F.quadtree[0]).toFixed(1)}×</b>. At ${fmt(L.n)} balls the quadtree did <b>${fmt(L.naive[0] / L.quadtree[0])}× fewer</b> checks than naive. Tip: switch to "time (ms)": building the grid or tree costs a little extra, which is why naive can still win when there are very few balls.`;
-  racing = false; $('#raceBtn').disabled = false; $('#raceBtn').textContent = '▶ Run the race again';
+  $('#raceTakeaway').innerHTML = `n doubled (${fmt(F.n)} → ${fmt(L.n)}): naive <b>×${(L.naive[0] / F.naive[0]).toFixed(1)}</b> · grid <b>×${(L.grid[0] / F.grid[0]).toFixed(1)}</b> · quadtree <b>×${(L.quadtree[0] / F.quadtree[0]).toFixed(1)}</b> checks`;
+  racing = false; $('#raceBtn').disabled = false; $('#raceBtn').textContent = '▶ Run again';
 }
 function raceTableHtml() {
   let h = '<table class="small"><tr><th>balls</th><th>naive checks</th><th>grid</th><th>quadtree</th><th>naive ms</th><th>grid ms</th><th>quad ms</th></tr>';
@@ -1021,7 +1041,7 @@ function drawChart() {
   for (const t of ticks) { const y = yPos(t); cctx.beginPath(); cctx.moveTo(L, y); cctx.lineTo(w - R, y); cctx.stroke(); cctx.fillText(niceNum(t), 4, y + 4); }
   xs.forEach((x, i) => cctx.fillText(fmt(x), xPos(i) - 12, h - 10));
   cctx.fillText(metric ? 'ms per frame' : 'checks per frame', L + 4, T + 12);
-  if (!race.length) { cctx.fillStyle = '#5b6480'; cctx.font = '14px system-ui'; cctx.fillText('Press "Run the race"', L + pw / 2 - 60, T + ph / 2); return; }
+  if (!race.length) { cctx.fillStyle = '#5b6480'; cctx.font = '14px system-ui'; cctx.fillText('Press "Run"', L + pw / 2 - 30, T + ph / 2); return; }
   const cols = { naive: '#f97316', grid: '#0d9488', quadtree: '#7c3aed' };
   for (const k of ['naive', 'grid', 'quadtree']) {
     cctx.strokeStyle = cols[k]; cctx.fillStyle = cols[k]; cctx.lineWidth = 2.5;
@@ -1036,7 +1056,7 @@ function drawChart() {
 function setMode(m) {
   if (build) endBuild();
   S.mode = m;
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  document.querySelectorAll('#tabs button[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
   document.querySelectorAll('.onlyGrid').forEach(e => e.style.display = m === 'grid' ? '' : 'none');
   document.querySelectorAll('.onlyQuad').forEach(e => e.style.display = m === 'quadtree' ? '' : 'none');
   $('#buildBtn').style.display = m === 'naive' ? 'none' : '';
@@ -1057,7 +1077,7 @@ function syncLabels() {
 }
 function paramChanged() { syncLabels(); if (!S.running) detect(markHit); drawData(); liveCompare(); updateStats(); }
 
-document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+document.querySelectorAll('#tabs button[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
 $('#n').oninput = e => { setCount(+e.target.value); paramChanged(); };
 $('#r').oninput = e => { S.r = +e.target.value; const r = radius(); for (const p of particles) p.r = r; paramChanged(); };
 $('#sp').oninput = e => { S.speed = +e.target.value; syncLabels(); };
@@ -1085,6 +1105,13 @@ sim.addEventListener('pointerdown', e => {
   S.selected = best === S.selected ? null : best;
   $('#hint').style.display = 'none';
   drawData();
+});
+
+document.querySelectorAll('.i').forEach(b => b.onclick = () => {
+  const on = b.classList.toggle('on');
+  document.getElementById(b.dataset.info).classList.toggle('open', on);
+  if (b.dataset.info === 'sliders') $('#infoControls').classList.toggle('open', on);
+  if (b.dataset.info === 'infoData') drawData();
 });
 
 // ---------- main loop ----------
