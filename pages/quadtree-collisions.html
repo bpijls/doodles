@@ -43,6 +43,8 @@ label.chk{font-size:.86rem;display:flex;align-items:center;gap:4px;margin-right:
 .sliders input{width:100%}
 .sliders small{color:var(--muted);display:block;font-size:.75rem;line-height:1.3}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+@media(min-width:760px){.stats{grid-template-columns:repeat(6,1fr)}}
+.layout>section{min-width:0}
 .stat{background:#f6f7fb;border-radius:10px;padding:8px}
 .stat .v{font-size:1.25rem;font-weight:700;font-variant-numeric:tabular-nums}
 .stat .l{font-size:.72rem;color:var(--muted);line-height:1.25}
@@ -170,48 +172,49 @@ dl.gl dd{margin:0 0 0 0;color:var(--muted);font-size:.9rem}
     </div>
   </section>
 
-  <!-- RIGHT: numbers -->
-  <div>
-    <section class="card">
-      <div class="stats">
-        <div class="stat"><div class="v" id="sN">0</div><div class="l">balls</div></div>
-        <div class="stat"><div class="v" id="sChecks">0</div><div class="l">checks / frame</div></div>
-        <div class="stat"><div class="v" id="sNaive">0</div><div class="l">naive</div></div>
-        <div class="stat"><div class="v" id="sPct">100%</div><div class="l">of naive</div></div>
-        <div class="stat"><div class="v" id="sMs">0</div><div class="l">ms</div></div>
-        <div class="stat"><div class="v" id="sFps">0</div><div class="l">fps · <span id="sHits">0</span> hits</div></div>
-      </div>
-      <div class="meter"><div id="meter"></div></div>
-      <div class="cmp">
-        <div class="head"><h4>All three, same balls</h4><button class="i" data-info="infoStats" title="What do these numbers mean?">i</button></div>
-        <div class="info note" id="infoStats">
-          <p>A <b>pair check</b> = measuring the distance between two balls to see if they touch. <b>Naive</b> always needs n×(n−1)/2 of them. <b>ms</b> is the time spent finding collisions each frame, <b>hits</b> the number of touching pairs. The bars below run all three methods on the balls you see right now.</p>
-        </div>
-        <div id="cmp"></div>
-      </div>
-    </section>
-  </div>
+  <!-- RIGHT: data structure -->
+  <!-- DATA STRUCTURE -->
+  <section class="card">
+    <div class="head"><h2 id="dataTitle">The data structure</h2><button class="i" data-info="infoData" title="Explain the data structure">i</button></div>
+    <div class="info" id="infoData">
+      <p class="note" id="dataCaption"></p>
+      <pre id="dataText"></pre>
+    </div>
+    <canvas id="dataCanvas"></canvas>
+  </section>
 </div>
 
-<!-- DATA STRUCTURE -->
+<!-- STATS -->
 <section class="card">
-  <div class="head"><h2 id="dataTitle">The data structure</h2><button class="i" data-info="infoData" title="Explain the data structure">i</button></div>
-  <div class="info" id="infoData">
-    <p class="note" id="dataCaption"></p>
-    <pre id="dataText"></pre>
+  <div class="stats">
+    <div class="stat"><div class="v" id="sN">0</div><div class="l">balls</div></div>
+    <div class="stat"><div class="v" id="sChecks">0</div><div class="l">checks / frame</div></div>
+    <div class="stat"><div class="v" id="sNaive">0</div><div class="l">naive</div></div>
+    <div class="stat"><div class="v" id="sPct">100%</div><div class="l">of naive</div></div>
+    <div class="stat"><div class="v" id="sMs">0</div><div class="l">ms</div></div>
+    <div class="stat"><div class="v" id="sFps">0</div><div class="l">fps · <span id="sHits">0</span> hits</div></div>
   </div>
-  <canvas id="dataCanvas"></canvas>
+  <div class="meter"><div id="meter"></div></div>
+  <div class="cmp">
+    <div class="head"><h4>All three, same balls</h4><button class="i" data-info="infoStats" title="What do these numbers mean?">i</button></div>
+    <div class="info note" id="infoStats">
+      <p>A <b>pair check</b> = measuring the distance between two balls to see if they touch. <b>Naive</b> always needs n×(n−1)/2 of them. <b>ms</b> is the time spent finding collisions each frame, <b>hits</b> the number of touching pairs. The bars below run all three methods on the balls you see right now.</p>
+    </div>
+    <div id="cmp"></div>
+  </div>
 </section>
 
 <!-- CODE -->
 <section class="card">
-  <div class="head"><h2>The code</h2><button class="i" data-info="infoCode" title="About the code">i</button></div>
-  <p class="info note" id="infoCode">This is the actual JavaScript running on this page, read straight from the functions themselves. The yellow <span style="background:#facc15;padding:0 3px;border-radius:3px">checks++</span> marks the work being counted. <code>W</code> × <code>H</code> is the size of the box (800 × 600).</p>
+  <div class="head"><h2>The code</h2><button class="i" data-info="infoCode" title="Show the code">i</button></div>
+  <div class="info" id="infoCode">
+  <p class="note">This is the actual JavaScript running on this page, read straight from the functions themselves. The yellow <span style="background:#facc15;padding:0 3px;border-radius:3px">checks++</span> marks the work being counted. <code>W</code> × <code>H</code> is the size of the box (800 × 600).</p>
   <div id="code"></div>
   <details>
     <summary class="codeTitle">Shared: the particle and the touch test</summary>
     <div id="codeShared"></div>
   </details>
+  </div>
 </section>
 
 <!-- RACE -->
@@ -546,7 +549,7 @@ function resize() {
   scale = w / W;
   sim.width = Math.round(w * dpr); sim.height = Math.round(w * 0.75 * dpr);
   sim.style.height = (w * 0.75) + 'px';
-  const dw = dataCanvas.clientWidth || 300, dh = Math.min(360, Math.max(220, dw * 0.6));
+  const dw = dataCanvas.clientWidth || 300, dh = Math.min(560, Math.max(240, dw * 0.85));
   dataCanvas.width = Math.round(dw * dpr); dataCanvas.height = Math.round(dh * dpr); dataCanvas.style.height = dh + 'px';
   const cw = chart.clientWidth || 300, ch = Math.min(340, Math.max(240, cw * 0.45));
   chart.width = Math.round(cw * dpr); chart.height = Math.round(ch * dpr); chart.style.height = ch + 'px';
@@ -805,7 +808,7 @@ function drawHeatmap(w, h) {
 function drawTreeDiagram(w, h) {
   const t = lastTree, st = treeStats(t);
   const levels = Math.max(1, st.depth);
-  const top = 18, rowH = Math.min(52, (h - top - 30) / levels);
+  const top = 18, rowH = Math.min(90, (h - top - 34) / levels);
   const path = S.selected ? new Set(leafPath(t, S.selected)) : new Set();
   const pos = new Map();
   (function lay(n, x0, x1) {
@@ -1022,7 +1025,7 @@ function drawChart() {
   cctx.font = '11px system-ui, sans-serif';
   const metric = document.querySelector('input[name=metric]:checked').value === 'ms' ? 1 : 0;
   const log = $('#logScale').checked;
-  const L = 48, R = 12, T = 10, B = 28, pw = w - L - R, ph = h - T - B;
+  const L = 48, R = 26, T = 10, B = 28, pw = w - L - R, ph = h - T - B;
   const xs = [100, 200, 400, 800, 1600, 3200];
   const xPos = i => L + pw * i / (xs.length - 1);
   let max = 1, min = Infinity;
