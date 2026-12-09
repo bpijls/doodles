@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signal Lab — a hand-tunable neural network</title>
+<meta name="description" content="Drag the wires of a tiny neural network to set its weights and watch it try to add, multiply, or divide two binary numbers. Let it train itself, then compress the weights and see accuracy fall.">
+<meta name="keywords" content="machine learning, neural network, quantization, backpropagation, binary arithmetic, education">
+<style>
+  :root{
+    --bg:#0c0f1a; --panel:#141927; --panel-2:#1b2233; --line:#283048;
+    --ink:#e9ecf6; --muted:#8b93ad;
+    --pos:#f0a73c; --neg:#46cfe6;
+    --ok:#5ad59b; --bad:#f0726a;
+    --mono:ui-monospace,"SFMono-Regular",Menlo,"Cascadia Mono",Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:
+        radial-gradient(1200px 600px at 70% -10%, #161d30 0%, transparent 60%), var(--bg);
+        color:var(--ink);font-family:var(--sans);line-height:1.5;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1100px;margin:0 auto;padding:28px 20px 64px;}
+
+  header{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px;
+         border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:22px;}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:var(--neg);}
+  h1{font-size:clamp(26px,4.4vw,40px);margin:0;font-weight:760;letter-spacing:-.02em;}
+  header p{margin:0;color:var(--muted);max-width:64ch;font-size:14.5px;flex-basis:100%;}
+
+  .bar{display:grid;grid-template-columns:1fr;gap:14px;margin:0 0 20px;}
+  @media(min-width:760px){.bar{grid-template-columns:auto 1fr auto;align-items:center;}}
+  .seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:4px;gap:2px;}
+  .seg button{font-family:var(--sans);font-size:13.5px;font-weight:600;color:var(--muted);
+       background:none;border:0;padding:8px 15px;border-radius:8px;cursor:pointer;transition:background .15s,color .15s;}
+  .seg button[aria-pressed="true"]{background:var(--panel-2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);}
+  .seg button:hover{color:var(--ink);}
+
+  .meters{display:flex;gap:10px;justify-content:flex-start;flex-wrap:wrap;}
+  @media(min-width:760px){.meters{justify-content:center;}}
+  .meter{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:8px 14px;min-width:104px;}
+  .meter .k{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);}
+  .meter .v{font-family:var(--mono);font-size:20px;font-weight:600;margin-top:1px;}
+
+  .train{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-start;}
+  @media(min-width:760px){.train{justify-content:flex-end;}}
+  .btn{font-family:var(--sans);font-size:13.5px;font-weight:650;cursor:pointer;border-radius:10px;
+       padding:9px 15px;border:1px solid var(--line);background:var(--panel-2);color:var(--ink);
+       transition:transform .08s,border-color .15s;}
+  .btn:hover{border-color:#3a445f;}
+  .btn:active{transform:translateY(1px);}
+  .btn.primary{background:linear-gradient(180deg,#2a4ad6,#2540b8);border-color:#3c5cf0;}
+  .btn.ghost{background:transparent;color:var(--muted);}
+  .btn[disabled]{opacity:.5;cursor:progress;}
+  .lr{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;color:var(--muted);}
+  .lr input{width:90px;}
+
+  .stage{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px 6px 4px;overflow:hidden;}
+  svg.net{display:block;width:100%;height:auto;touch-action:none;}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 20px;color:var(--muted);font-size:12px;
+          padding:6px 16px 14px;font-family:var(--mono);}
+  .legend b{font-weight:600;color:var(--ink);}
+  .swatch{display:inline-block;width:22px;height:0;border-top-width:3px;border-top-style:solid;
+          vertical-align:middle;margin-right:6px;border-radius:2px;}
+
+  .note{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--pos);
+        border-radius:10px;padding:14px 16px;color:#cfd5e6;font-size:13.5px;margin-top:26px;}
+  .note b{color:var(--ink);}
+  .note code{font-family:var(--mono);background:var(--panel-2);padding:1px 6px;border-radius:5px;font-size:12.5px;}
+  .note ul{margin:8px 0 0;padding-left:18px;}
+  .note li{margin:5px 0;}
+
+  .quant{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--panel);
+         border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-top:14px;}
+  .quant .qlabel{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;
+         color:var(--neg);white-space:nowrap;}
+  .quant input[type=range]{flex:1;min-width:150px;}
+  .quant .qread{font-family:var(--mono);font-size:12.5px;color:var(--muted);white-space:nowrap;}
+  .quant .qread b{color:var(--ink);}
+
+  @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;}}
+  .wire{transition:stroke-width .12s, stroke-opacity .12s, stroke .12s;pointer-events:none;}
+  .node{transition:fill .2s;}
+  .hit:focus-visible{outline:2px solid var(--neg);outline-offset:2px;border-radius:50%;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div style="flex-basis:100%"><span class="eyebrow">Signal Lab</span></div>
+    <h1>A neural network you tune by hand</h1>
+    <p>Two 2-bit numbers go in on the left, flow through two hidden layers, and come out as four
+       bits on the right. The <b>answer</b> column shows what's correct, so you can see the gap.
+       Edit the network directly: <b>drag a wire</b> up or down to change its weight, <b>drag a
+       node</b> to change its bias, and <b>click an input</b> to flip its bit. Or let it train itself.</p>
+  </header>
+
+  <div class="bar">
+    <div class="seg" role="group" aria-label="Operation">
+      <button data-op="add" aria-pressed="true">A + B</button>
+      <button data-op="mul" aria-pressed="false">A &times; B</button>
+      <button data-op="div" aria-pressed="false">A &divide; B</button>
+    </div>
+    <div class="meters">
+      <div class="meter"><div class="k">This input · loss</div><div class="v" id="m-loss">—</div></div>
+      <div class="meter"><div class="k">Accuracy · all 16</div><div class="v" id="m-acc">—</div></div>
+    </div>
+    <div class="train">
+      <button class="btn" id="btn-step">Step ×1</button>
+      <button class="btn primary" id="btn-train">Train ×400</button>
+      <button class="btn ghost" id="btn-rand">Randomize</button>
+      <span class="lr">lr <input type="range" id="lr" min="0.1" max="4" step="0.1" value="1.4"><span id="lrv">1.4</span></span>
+    </div>
+  </div>
+
+  <div class="stage">
+    <svg class="net" id="net" viewBox="0 0 860 400" role="img"
+         aria-label="Editable neural network diagram, four layers of four nodes"></svg>
+    <div class="legend">
+      <span><span class="swatch" style="border-top-color:var(--pos)"></span>positive</span>
+      <span><span class="swatch" style="border-top-color:var(--neg)"></span>negative</span>
+      <span><b>thickness</b> = strength · <b>glow</b> = activation</span>
+      <span>drag <b>wire</b> = weight · drag <b>node</b> = bias · click <b>input</b> = flip</span>
+    </div>
+  </div>
+
+  <div class="quant">
+    <span class="qlabel">Weight compression</span>
+    <input type="range" id="q" min="1" max="9" step="1" value="9" aria-label="Weight precision in bits">
+    <span class="qread" id="qread"><b>full precision</b> — no compression</span>
+  </div>
+
+  <div class="note">
+    <b>What you're seeing.</b> A real multilayer network (4 → 4 → 4 → 4) with <code>tanh</code> hidden
+    units and a <code>sigmoid</code> output; a bit reads as 1 once its output passes 0.5. Each operation
+    keeps its own weights, so training one doesn't disturb the others.
+    <ul>
+      <li><b>Addition</b> is the one you can realistically reach by hand — drag the output-bit wires
+          and biases until the answer chips turn green.</li>
+      <li><b>Multiplication and division</b> are nonlinear. The network <i>can</i> learn them to 100%
+          (only 16 cases to fit), but you'll almost never find the weights by hand — that's what
+          <b>Train</b> is for. One press gets most of the way; press again to converge.</li>
+      <li>Train addition to 100%, then switch operation: the wires that solved <code>+</code> are
+          useless for <code>&times;</code>. Each task needs its own shape.</li>
+      <li><b>Compression</b> rounds every weight to a coarse grid. Slide it down and watch the wires
+          snap to fewer thicknesses while accuracy falls. Training still runs in full precision; the
+          slider squeezes the result afterward — so at low bit-widths, nudging a wire may do nothing
+          until it jumps to the next level.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const OPS=["add","mul","div"];
+  const RND=()=>(Math.random()*2-1)*1.1;
+  const tanh=Math.tanh, sig=z=>1/(1+Math.exp(-z));
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+  function freshW(){
+    const m=()=>[0,1,2,3].map(()=>[0,1,2,3].map(RND));
+    const v=()=>[0,0,0,0];
+    return {W1:m(),B1:v(),W2:m(),B2:v(),W3:m(),B3:v()};
+  }
+  const S={op:"add", x:[0,1,1,0], lr:1.4, qbits:null, W:{}};
+  OPS.forEach(o=>S.W[o]=freshW());
+
+  const numA=x=>2*x[0]+x[1], numB=x=>2*x[2]+x[3];
+  function target(x,op){
+    const a=numA(x), b=numB(x);
+    let r = op==="add"? a+b : op==="mul"? a*b : (b===0?0:Math.floor(a/b));
+    return [(r>>3)&1,(r>>2)&1,(r>>1)&1,r&1];
+  }
+  const bitsToNum=t=>8*t[0]+4*t[1]+2*t[2]+t[3];
+
+  // quantization: snap weights onto 2^bits evenly-spaced levels spanning the
+  // weights' own range [-max,max] — a per-tensor scale, as real quantizers use.
+  function effW(){
+    const w=S.W[S.op];
+    if(S.qbits==null) return w;
+    let mx=1e-6;
+    const scan=a=>a.forEach(v=>Array.isArray(v)?scan(v):(mx=Math.max(mx,Math.abs(v))));
+    [w.W1,w.W2,w.W3,w.B1,w.B2,w.B3].forEach(scan);
+    const L=2**S.qbits, step=(2*mx)/(L-1);
+    const q=v=>Math.round((v+mx)/step)*step-mx;
+    const qm=m=>m.map(r=>r.map(q)), qv=v=>v.map(q);
+    return {W1:qm(w.W1),B1:qv(w.B1),W2:qm(w.W2),B2:qv(w.B2),W3:qm(w.W3),B3:qv(w.B3)};
+  }
+
+  function forward(x,w){
+    const h1=[0,0,0,0],h2=[0,0,0,0],o=[0,0,0,0];
+    for(let j=0;j<4;j++){let z=w.B1[j];for(let i=0;i<4;i++)z+=w.W1[j][i]*x[i];h1[j]=tanh(z);}
+    for(let k=0;k<4;k++){let z=w.B2[k];for(let j=0;j<4;j++)z+=w.W2[k][j]*h1[j];h2[k]=tanh(z);}
+    for(let m=0;m<4;m++){let z=w.B3[m];for(let k=0;k<4;k++)z+=w.W3[m][k]*h2[k];o[m]=sig(z);}
+    return {h1,h2,o};
+  }
+  function lossAt(x,w,op){const {o}=forward(x,w),t=target(x,op);return o.reduce((s,v,m)=>s+(v-t[m])**2,0);}
+  function allInputs(){const a=[];for(let v=0;v<16;v++)a.push([(v>>3)&1,(v>>2)&1,(v>>1)&1,v&1]);return a;}
+  function accuracy(w,op){let c=0;for(const x of allInputs()){const{o}=forward(x,w),t=target(x,op);
+    if(o.every((v,m)=>(v>=0.5?1:0)===t[m]))c++;}return c/16;}
+
+  function z44(){return [0,1,2,3].map(()=>[0,0,0,0]);}
+  function trainStep(op){
+    const w=S.W[op],lr=S.lr,N=16;
+    const gW1=z44(),gB1=[0,0,0,0],gW2=z44(),gB2=[0,0,0,0],gW3=z44(),gB3=[0,0,0,0];
+    for(const x of allInputs()){
+      const {h1,h2,o}=forward(x,w),t=target(x,op);
+      const d3=[0,0,0,0];for(let m=0;m<4;m++){const e=o[m]-t[m];d3[m]=2*e*o[m]*(1-o[m]);}
+      const d2=[0,0,0,0];for(let k=0;k<4;k++){let s=0;for(let m=0;m<4;m++)s+=d3[m]*w.W3[m][k];d2[k]=s*(1-h2[k]*h2[k]);}
+      const d1=[0,0,0,0];for(let j=0;j<4;j++){let s=0;for(let k=0;k<4;k++)s+=d2[k]*w.W2[k][j];d1[j]=s*(1-h1[j]*h1[j]);}
+      for(let m=0;m<4;m++){gB3[m]+=d3[m];for(let k=0;k<4;k++)gW3[m][k]+=d3[m]*h2[k];}
+      for(let k=0;k<4;k++){gB2[k]+=d2[k];for(let j=0;j<4;j++)gW2[k][j]+=d2[k]*h1[j];}
+      for(let j=0;j<4;j++){gB1[j]+=d1[j];for(let i=0;i<4;i++)gW1[j][i]+=d1[j]*x[i];}
+    }
+    for(let m=0;m<4;m++){w.B3[m]-=lr*gB3[m]/N;for(let k=0;k<4;k++)w.W3[m][k]-=lr*gW3[m][k]/N;}
+    for(let k=0;k<4;k++){w.B2[k]-=lr*gB2[k]/N;for(let j=0;j<4;j++)w.W2[k][j]-=lr*gW2[k][j]/N;}
+    for(let j=0;j<4;j++){w.B1[j]-=lr*gB1[j]/N;for(let i=0;i<4;i++)w.W1[j][i]-=lr*gW1[j][i]/N;}
+  }
+
+  // ---- diagram (persistent DOM, directly editable) --------------------
+  const NS="http://www.w3.org/2000/svg";
+  const COLX=[150,360,560,720], ROWY=[70,160,250,340];
+  const inputLabels=["a₁","a₀","b₁","b₀"], outLabels=["8","4","2","1"];
+  const W_OF=["W1","W2","W3"], B_OF=["B1","B2","B3"];
+  const net=document.getElementById("net");
+  const el=(tag,a)=>{const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);return e;};
+
+  function wireStyle(w,srcAct){
+    return {col:w>=0?"var(--pos)":"var(--neg)",
+            width:0.6+clamp(Math.abs(w),0,4)/4*3.6,
+            op:clamp(0.10+0.62*(Math.abs(w)/4)*Math.abs(srcAct),0.05,0.95)};
+  }
+  function nodeFill(act){const a=clamp(Math.abs(act),0,1);
+    return `rgba(${act>=0?"240,167,60":"70,207,230"},${0.14+0.8*a})`;}
+
+  const ref={wires:[],nodes:[[],[],[],[]],inVals:[],outBits:[],tgtChips:[],tgtTxt:[]};
+  let eqText, dragTip;
+
+  function buildDiagram(){
+    net.innerHTML="";
+    ["input","hidden 1","hidden 2","output"].forEach((c,i)=>{
+      const tx=el("text",{x:COLX[i],y:24,fill:"var(--muted)","font-size":12,"text-anchor":"middle",
+        "font-family":"var(--mono)"});tx.textContent=c;net.appendChild(tx);});
+    [["bits",COLX[3]],["answer",COLX[3]+59]].forEach(([t,x],i)=>{
+      const h=el("text",{x,y:50,fill:i?"var(--muted)":"var(--ink)","font-size":11,"text-anchor":"middle",
+        "font-family":"var(--mono)"});h.textContent=t;net.appendChild(h);});
+
+    for(let L=0;L<3;L++){ref.wires[L]=[];
+      for(let d=0;d<4;d++){ref.wires[L][d]=[];
+        for(let s=0;s<4;s++){
+          const base={x1:COLX[L],y1:ROWY[s],x2:COLX[L+1],y2:ROWY[d]};
+          const vis=el("line",Object.assign({},base,{class:"wire",stroke:"var(--pos)","stroke-width":1,"stroke-linecap":"round"}));
+          const hit=el("line",Object.assign({},base,{stroke:"transparent","stroke-width":16,cursor:"ns-resize"}));
+          hit.style.touchAction="none";
+          attachDrag(hit,"wire",L,d,s);
+          net.appendChild(vis);net.appendChild(hit);
+          ref.wires[L][d][s]=vis;
+        }}}
+
+    ref.inVals=[];ref.outBits=[];ref.tgtChips=[];ref.tgtTxt=[];
+    for(let L=0;L<4;L++)for(let n=0;n<4;n++){
+      const isIn=L===0,isOut=L===3;
+      const c=el("circle",{class:"node",cx:COLX[L],cy:ROWY[n],r:18,fill:"rgba(0,0,0,0)",
+        stroke:"var(--line)","stroke-width":1.5});
+      c.style.touchAction="none";
+      if(isIn){
+        c.setAttribute("class","node hit");c.setAttribute("tabindex","0");c.setAttribute("role","button");
+        c.style.cursor="pointer";c.setAttribute("aria-label",inputLabels[n]+" input bit");
+        const flip=()=>{S.x[n]^=1;updateVisual();};
+        c.addEventListener("click",flip);
+        c.addEventListener("keydown",e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();flip();}});
+        const lab=el("text",{x:COLX[L]-30,y:ROWY[n]+5,fill:"var(--muted)","font-size":13,"text-anchor":"end",
+          "font-family":"var(--mono)"});lab.textContent=inputLabels[n];net.appendChild(lab);
+      } else {
+        c.style.cursor="ns-resize";c.setAttribute("aria-label","bias node, drag to adjust");
+        attachDrag(c,"bias",L,n,null);
+      }
+      net.appendChild(c);ref.nodes[L][n]=c;
+
+      if(isIn){const v=el("text",{x:COLX[L],y:ROWY[n]+5,fill:"var(--ink)","font-size":15,"text-anchor":"middle",
+        "font-family":"var(--mono)","font-weight":700,"pointer-events":"none"});net.appendChild(v);ref.inVals[n]=v;}
+      if(isOut){
+        const v=el("text",{x:COLX[L],y:ROWY[n]+5,fill:"var(--ink)","font-size":15,"text-anchor":"middle",
+          "font-family":"var(--mono)","font-weight":700,"pointer-events":"none"});net.appendChild(v);ref.outBits[n]=v;
+        const pv=el("text",{x:COLX[L]+27,y:ROWY[n]+5,fill:"var(--muted)","font-size":11,"text-anchor":"middle",
+          "font-family":"var(--mono)"});pv.textContent="×"+outLabels[n];net.appendChild(pv);
+        const chip=el("rect",{x:COLX[L]+44,y:ROWY[n]-15,width:30,height:30,rx:7,fill:"none",
+          stroke:"var(--ok)","stroke-width":1.5});net.appendChild(chip);ref.tgtChips[n]=chip;
+        const ct=el("text",{x:COLX[L]+59,y:ROWY[n]+5,"font-size":15,"text-anchor":"middle",
+          "font-family":"var(--mono)","font-weight":700});net.appendChild(ct);ref.tgtTxt[n]=ct;
+      }
+    }
+    eqText=el("text",{x:430,y:392,fill:"var(--muted)","font-size":13,"text-anchor":"middle","font-family":"var(--mono)"});
+    net.appendChild(eqText);
+    dragTip=el("text",{x:0,y:0,"font-size":12.5,"text-anchor":"middle","font-family":"var(--mono)",
+      "font-weight":700,opacity:0,"pointer-events":"none"});net.appendChild(dragTip);
+  }
+
+  function updateVisual(){
+    const w=effW(), {h1,h2,o}=forward(S.x,w), t=target(S.x,S.op);
+    const acts=[S.x.slice(),h1,h2,o], W=[w.W1,w.W2,w.W3];
+    for(let L=0;L<3;L++)for(let d=0;d<4;d++)for(let s=0;s<4;s++){
+      const st=wireStyle(W[L][d][s],acts[L][s]),v=ref.wires[L][d][s];
+      v.setAttribute("stroke",st.col);v.setAttribute("stroke-width",st.width);v.setAttribute("stroke-opacity",st.op);
+    }
+    for(let L=0;L<4;L++)for(let n=0;n<4;n++)ref.nodes[L][n].setAttribute("fill",nodeFill(acts[L][n]));
+    for(let n=0;n<4;n++)ref.inVals[n].textContent=S.x[n];
+    for(let n=0;n<4;n++){const bit=o[n]>=0.5?1:0,ok=bit===t[n];
+      ref.outBits[n].textContent=bit;
+      ref.tgtChips[n].setAttribute("stroke",ok?"var(--ok)":"var(--bad)");
+      ref.tgtChips[n].setAttribute("fill",ok?"rgba(90,213,155,.16)":"rgba(240,114,106,.16)");
+      ref.tgtTxt[n].textContent=t[n];ref.tgtTxt[n].setAttribute("fill",ok?"var(--ok)":"var(--bad)");}
+    const a=numA(S.x),b=numB(S.x),sym=S.op==="add"?"+":S.op==="mul"?"×":"÷";
+    eqText.textContent=`${a} ${sym} ${b} = ${bitsToNum(t)}   ·   network says ${bitsToNum(o.map(v=>v>=0.5?1:0))}`;
+    renderMeters(w);
+  }
+
+  // ---- direct manipulation -------------------------------------------
+  const SCALE=8/170;            // ~170px of vertical drag spans full range
+  let drag=null;
+  function svgPoint(evt){const p=net.createSVGPoint();p.x=evt.clientX;p.y=evt.clientY;
+    return p.matrixTransform(net.getScreenCTM().inverse());}
+  function getVal(kind,L,d,s){return kind==="wire"?S.W[S.op][W_OF[L]][d][s]:S.W[S.op][B_OF[L-1]][d];}
+  function setVal(kind,L,d,s,val){if(kind==="wire")S.W[S.op][W_OF[L]][d][s]=val;else S.W[S.op][B_OF[L-1]][d]=val;}
+
+  function attachDrag(node,kind,L,d,s){
+    node.addEventListener("pointerdown",e=>{
+      e.preventDefault();
+      drag={kind,L,d,s,startY:e.clientY,start:getVal(kind,L,d,s)};
+      node.setPointerCapture(e.pointerId);
+      document.body.style.userSelect="none";
+    });
+    node.addEventListener("pointermove",e=>{
+      if(!drag)return;
+      const val=clamp(drag.start-(e.clientY-drag.startY)*SCALE,-4,4);
+      setVal(drag.kind,drag.L,drag.d,drag.s,val);
+      updateVisual();
+      const p=svgPoint(e);
+      dragTip.setAttribute("x",p.x);dragTip.setAttribute("y",p.y-24);dragTip.setAttribute("opacity",1);
+      dragTip.setAttribute("fill",val>=0?"var(--pos)":"var(--neg)");
+      dragTip.textContent=(val>=0?"+":"")+val.toFixed(1);
+    });
+    const end=()=>{drag=null;document.body.style.userSelect="";dragTip.setAttribute("opacity",0);};
+    node.addEventListener("pointerup",end);
+    node.addEventListener("pointercancel",end);
+  }
+
+  // ---- meters ---------------------------------------------------------
+  const mLoss=document.getElementById("m-loss"),mAcc=document.getElementById("m-acc");
+  function renderMeters(ew){
+    mLoss.textContent=lossAt(S.x,ew,S.op).toFixed(3);
+    const a=accuracy(ew,S.op);mAcc.textContent=Math.round(a*100)+"%";
+    mAcc.style.color=a>=1?"var(--ok)":a>=0.75?"var(--pos)":"var(--ink)";
+  }
+
+  // ---- controls -------------------------------------------------------
+  document.querySelectorAll(".seg button").forEach(b=>b.addEventListener("click",()=>{
+    S.op=b.dataset.op;
+    document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed",x===b));
+    updateVisual();
+  }));
+  document.getElementById("btn-step").addEventListener("click",()=>{trainStep(S.op);updateVisual();});
+  document.getElementById("btn-rand").addEventListener("click",()=>{S.W[S.op]=freshW();updateVisual();});
+  const lr=document.getElementById("lr"),lrv=document.getElementById("lrv");
+  lr.addEventListener("input",()=>{S.lr=parseFloat(lr.value);lrv.textContent=lr.value;});
+  const btnTrain=document.getElementById("btn-train");
+  btnTrain.addEventListener("click",()=>{
+    btnTrain.disabled=true;const op=S.op;let f=0;
+    (function run(){
+      for(let i=0;i<10;i++)trainStep(op);
+      updateVisual();
+      if(++f<40)requestAnimationFrame(run); else btnTrain.disabled=false;
+    })();
+  });
+
+  const q=document.getElementById("q"),qread=document.getElementById("qread");
+  function setQuant(){
+    const v=parseInt(q.value,10);
+    S.qbits = v>=9 ? null : v;
+    if(S.qbits==null){
+      qread.innerHTML="<b>full precision</b> — no compression";
+    } else {
+      const L=2**S.qbits, pct=Math.round(S.qbits/32*100);
+      qread.innerHTML=`<b>${S.qbits}-bit</b> weights · ${L} level${L>1?"s":""} · ~${pct}% of float size`;
+    }
+    updateVisual();
+  }
+  q.addEventListener("input",setQuant);
+
+  buildDiagram();setQuant();
+})();
+</script>
+</body>
+</html>
