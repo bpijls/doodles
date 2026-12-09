@@ -1,0 +1,2677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Regex → State Machine</title>
+<meta name="description" content="Type a regular expression and watch it run as a state machine: NFA, DFA and minimized DFA, with real-world regexes to play with.">
+<meta name="keywords" content="algorithms, regex, automata, NFA, DFA, theory of computation, education">
+<script>
+(function(){var t=null;try{t=localStorage.getItem('rx-theme')}catch(e){}
+if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;})();
+</script>
+<style>
+:root{
+  --bg:#f5f4f0; --panel:#ffffff; --fg:#18181b; --muted:#6b6b74; --faint:#a3a19a; --line:#dedbd3; --soft:#eeece6;
+  --node:#ffffff; --edge:#8f8c84; --eps:#b3b0a7; --accent:#ff6a00; --accent-ink:#ffffff; --accent-soft:rgba(255,106,0,.16);
+  --ok:#15803d; --ok-soft:rgba(21,128,61,.12); --bad:#d92626; --bad-soft:rgba(217,38,38,.10);
+  --hl:rgba(24,24,27,.13); --tok1:#4a5bb8; --tok2:#8a6d1f; --shadow:0 1px 2px rgba(0,0,0,.05),0 4px 16px rgba(0,0,0,.05);
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+[data-theme=dark]{
+  --bg:#0f0f11; --panel:#18181b; --fg:#ececef; --muted:#9b9ba5; --faint:#5d5d66; --line:#2b2b31; --soft:#202024;
+  --node:#1d1d21; --edge:#75757f; --eps:#55555e; --accent:#ff8a2b; --accent-ink:#141414; --accent-soft:rgba(255,138,43,.18);
+  --ok:#2fc46a; --ok-soft:rgba(47,196,106,.14); --bad:#f25555; --bad-soft:rgba(242,85,85,.13);
+  --hl:rgba(255,255,255,.17); --tok1:#9aa8ff; --tok2:#e0bd66; --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 var(--sans)}
+button{font:inherit;color:inherit}
+code,.mono{font-family:var(--mono)}
+header.top{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:20}
+header h1{font-size:17px;margin:0;font-weight:650;letter-spacing:-.01em;white-space:nowrap}
+header h1 .arrow{color:var(--accent)}
+.spacer{flex:1}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 11px;cursor:pointer;font-size:14px;line-height:1.2;transition:background .15s,border-color .15s}
+.btn:hover{background:var(--soft)}
+.btn:focus-visible,.chip:focus-visible,.seg button:focus-visible,.card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn.icon{padding:6px 9px}
+.show-sm{display:none}
+.app{display:grid;grid-template-columns:300px minmax(0,1fr);min-height:calc(100vh - 53px)}
+.app.nolib{grid-template-columns:0 minmax(0,1fr)}
+.app.nolib .lib{visibility:hidden}
+
+/* library */
+.lib{border-right:1px solid var(--line);background:var(--panel);overflow:auto;max-height:calc(100vh - 53px);position:sticky;top:53px;padding:10px 12px 40px}
+.lib h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:16px 4px 6px;font-weight:600}
+.lib h2:first-child{margin-top:4px}
+.card{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 7px;cursor:pointer;background:var(--panel);transition:border-color .15s,background .15s}
+.card:hover{border-color:var(--faint)}
+.card.cur{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.card .nm{font-weight:600;font-size:14px}
+.card .re{display:block;font-family:var(--mono);font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 5px}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{font-family:var(--mono);font-size:11.5px;border-radius:6px;padding:1px 6px;cursor:pointer;border:1px solid;background:transparent;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip.ok{border-color:color-mix(in srgb,var(--ok) 45%,transparent);color:var(--ok)}
+.chip.no{border-color:color-mix(in srgb,var(--bad) 45%,transparent);color:var(--bad)}
+.chip:hover{background:var(--soft)}
+
+main{min-width:0;padding:14px 18px 30px;display:flex;flex-direction:column;gap:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+
+/* inputs */
+.inputs{padding:12px 14px;display:flex;flex-direction:column;gap:9px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lbl{font-size:12px;color:var(--muted);width:48px;flex:none}
+.edwrap{position:relative;flex:1;min-width:180px;border:1px solid var(--line);border-radius:9px;background:var(--bg);transition:border-color .15s}
+.edwrap:focus-within{border-color:var(--faint)}
+.edwrap.bad{border-color:var(--bad)}
+.ed, .mirror{font:16px/24px var(--mono);padding:7px 10px;margin:0;letter-spacing:0;white-space:pre;tab-size:4}
+.mirror{position:absolute;inset:0;pointer-events:none;overflow:hidden;color:var(--fg);border:1px solid transparent}
+.ed{position:relative;display:block;width:100%;background:transparent;border:1px solid transparent;color:transparent;caret-color:var(--fg);outline:none;resize:none;overflow:hidden}
+.ed::selection{background:var(--hl);color:transparent}
+textarea.ed{overflow-x:auto;overflow-y:hidden}
+.find textarea.ed,.find .tmirror{white-space:pre-wrap;word-break:break-all;overflow-y:auto}
+.find .tmirror{overflow:hidden}
+.mirror .delim{color:var(--faint)}
+.t-class,.t-esc,.t-dot{color:var(--tok1)}
+.t-quant{color:var(--tok2);font-weight:700}
+.t-group,.t-alt,.t-anchor{color:var(--muted);font-weight:700}
+.t-look,.t-backref{color:var(--bad);font-weight:600}
+.mirror .h{background:var(--hl);border-radius:3px}
+.mirror .err{background:var(--bad-soft);color:var(--bad);text-decoration:underline wavy var(--bad);text-underline-offset:4px;border-radius:3px}
+.mirror .err.empty{display:inline-block;width:.6ch;height:20px;vertical-align:-4px;background:var(--bad)}
+.tmirror .done{color:var(--fg)}
+.tmirror .todo{color:var(--faint)}
+.tmirror .cur{box-shadow:inset 0 -3px 0 var(--accent);color:var(--fg)}
+.tmirror .curend{display:inline-block;width:2px;height:20px;vertical-align:-4px;background:var(--accent)}
+.tmirror .m{background:var(--ok-soft);border-radius:2px}
+.tmirror .m.mstart{box-shadow:inset 2px 0 0 var(--ok)}
+.flag{font-family:var(--mono);font-size:14px;min-width:32px;text-align:center}
+.flag[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--bg)}
+.seg button{border:0;background:transparent;padding:6px 11px;cursor:pointer;font-size:13.5px;white-space:nowrap}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
+.seg button .n{font-family:var(--mono);font-size:12px;opacity:.7;margin-left:4px}
+.transport{display:flex;align-items:center;gap:4px;flex:1;min-width:240px}
+.transport .btn{padding:5px 8px;min-width:34px}
+input[type=range]{accent-color:var(--accent);flex:1;min-width:80px}
+.verdict{font-weight:650;font-size:14px;padding:5px 11px;border-radius:8px;white-space:nowrap;min-width:120px;text-align:center;background:var(--soft);color:var(--muted)}
+.verdict.ok{background:var(--ok-soft);color:var(--ok)}
+.verdict.bad{background:var(--bad-soft);color:var(--bad)}
+.hint{font-size:13px;color:var(--muted)}
+.hint b{color:var(--fg);font-weight:600}
+.knob{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--muted)}
+.knob input{max-width:220px}
+.knob .val{font-family:var(--mono);color:var(--fg);min-width:44px}
+.note{border-radius:10px;padding:9px 12px;font-size:13.5px;display:flex;gap:10px;align-items:flex-start}
+.note .ic{font-size:16px;line-height:1.2}
+.note.limit{background:var(--bad-soft);border:1px solid color-mix(in srgb,var(--bad) 30%,transparent)}
+.note.limit h3{margin:0 0 2px;font-size:14px}
+.note.lazy,.note.lesson,.note.anch{background:var(--soft)}
+.note p{margin:0}
+.note .small{font-size:12.5px;color:var(--muted);margin-top:3px}
+.linkbtn{background:none;border:0;padding:0;color:var(--fg);text-decoration:underline;text-underline-offset:2px;cursor:pointer;font:inherit}
+[hidden]{display:none!important}
+
+/* graph */
+.stage{position:relative;height:clamp(360px,60vh,880px);overflow:hidden}
+.gbar{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:center;z-index:3;pointer-events:none;flex-wrap:wrap}
+.gbar>*{pointer-events:auto}
+.gbar .seg{background:var(--panel);box-shadow:var(--shadow)}
+.zoom{display:flex;gap:4px;margin-left:auto}
+.zoom .btn{padding:5px 9px;box-shadow:var(--shadow)}
+svg#g{width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none}
+svg#g.dragging{cursor:grabbing}
+.caption{position:absolute;left:12px;bottom:10px;right:12px;font-size:13.5px;color:var(--muted);pointer-events:none;z-index:2}
+.caption b{color:var(--fg)}
+.caption .pill{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 10px;display:inline-block;box-shadow:var(--shadow)}
+.toobig{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;z-index:2}
+.toobig .big{font:700 46px/1.1 var(--mono);color:var(--fg)}
+.toobig p{color:var(--muted);margin:8px 0 0}
+.stale svg#g{opacity:.35;filter:grayscale(1)}
+
+g.node circle.body{fill:var(--node);stroke:var(--edge);stroke-width:1.4;transition:fill .2s,stroke .2s}
+g.node circle.ring{fill:none;stroke:var(--edge);stroke-width:1.4}
+g.node text{font:600 11px var(--mono);fill:var(--fg);text-anchor:middle;dominant-baseline:central;pointer-events:none;transition:fill .2s}
+g.node{cursor:pointer}
+g.node.on circle.body{fill:var(--accent);stroke:var(--accent);filter:drop-shadow(0 0 7px var(--accent))}
+g.node.on circle.ring{stroke:var(--accent)}
+g.node.on text{fill:var(--accent-ink)}
+g.node.win circle.ring{stroke:var(--ok);stroke-width:3}
+g.node.lose circle.body{stroke:var(--bad);stroke-width:2.4}
+g.edge path{fill:none;stroke:var(--edge);stroke-width:1.3;transition:stroke .2s}
+g.edge.eps path{stroke:var(--eps);stroke-dasharray:3 3}
+g.edge.skip path{stroke:var(--bad);stroke-dasharray:5 4}
+g.edge text{font:11.5px var(--mono);fill:var(--fg);text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
+g.edge.eps text{fill:var(--muted)}
+g.edge.skip text{fill:var(--bad)}
+g.edge.taken path{stroke:var(--accent);stroke-width:2.4;stroke-dasharray:none}
+g.edge.taken text{fill:var(--accent);font-weight:700}
+g.edge.pulse path{animation:pulse .6s ease-out}
+@keyframes pulse{0%{stroke:var(--accent);stroke-width:2.6;stroke-dasharray:none;opacity:1}100%{opacity:1}}
+g.edge path.hit{stroke:transparent!important;stroke-width:12;fill:none;stroke-dasharray:none!important;animation:none!important}
+#g.hovering g.node:not(.hl),#g.hovering g.edge:not(.hl){opacity:.18}
+#g.hovering g.hl circle.body{stroke:var(--fg);stroke-width:2.4}
+#g.hovering g.edge.hl path{stroke:var(--fg);stroke-width:2.2}
+.startmark{stroke:var(--edge);stroke-width:1.4}
+
+/* below */
+.below{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
+.work{padding:12px 14px}
+.work h3,.explain summary{font-size:14px;margin:0;font-weight:650}
+.meter{display:grid;grid-template-columns:auto 1fr auto;gap:5px 10px;align-items:center;margin-top:8px;font-size:13px}
+.meter .bar{height:8px;border-radius:4px;background:var(--soft);overflow:hidden}
+.meter .bar i{display:block;height:100%;border-radius:4px;transition:width .3s}
+.meter .bt i{background:var(--bad)}
+.meter .mc i{background:var(--accent)}
+.meter .num{font-family:var(--mono);text-align:right;white-space:nowrap}
+.growth{margin-top:10px}
+.growth svg{width:100%;height:auto;max-height:200px;display:block}
+.growth .ax{stroke:var(--line)}
+.growth text{font:10.5px var(--mono);fill:var(--muted)}
+.growth .lbt{stroke:var(--bad);stroke-width:2;fill:none}
+.growth .lmc{stroke:var(--accent);stroke-width:2;fill:none}
+.growth .cur{stroke:var(--fg);stroke-dasharray:2 3}
+.explain{padding:12px 14px}
+.explain summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px}
+.explain summary::before{content:'▸';color:var(--muted);transition:transform .15s}
+.explain[open] summary::before{transform:rotate(90deg)}
+.explain section{margin-top:12px}
+.explain h4{margin:0 0 3px;font-size:14px}
+.explain p{margin:0 0 5px;font-size:13.5px;color:var(--muted)}
+.explain p b{color:var(--fg)}
+.explain .acts{display:flex;gap:6px;flex-wrap:wrap}
+.explain .acts .btn{font-size:13px;padding:4px 9px}
+.live{font-family:var(--mono);color:var(--accent);font-weight:700}
+
+/* debug */
+#debug{position:fixed;right:12px;bottom:12px;width:min(560px,calc(100vw - 24px));max-height:60vh;overflow:auto;z-index:50;padding:10px 12px;font-size:12px}
+#debug table{border-collapse:collapse;width:100%}
+#debug td,#debug th{border-bottom:1px solid var(--line);padding:2px 4px;text-align:left;font-family:var(--mono)}
+#debug .bad{color:var(--bad);font-weight:700}
+#debug .ok{color:var(--ok)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:9px;font-size:14px;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+
+@media (max-width:900px){ .below{grid-template-columns:1fr} }
+@media (max-width:760px){
+  .app,.app.nolib{grid-template-columns:1fr}
+  .lib{position:fixed;left:0;top:53px;bottom:0;width:min(320px,88vw);z-index:30;max-height:none;box-shadow:var(--shadow);transform:translateX(-102%);transition:transform .2s;visibility:visible!important}
+  .app.libopen .lib{transform:none}
+  main{padding:10px}
+  .stage{order:-1;height:52vh}
+  .lbl{display:none}
+  header h1{font-size:15px}
+  .hide-sm{display:none}
+  .show-sm{display:inline}
+  header.top{gap:6px;padding:8px 10px}
+  .gbar .seg button{padding:5px 8px;font-size:12.5px}
+}
+@media (prefers-reduced-motion: reduce){
+  *{transition:none!important;animation:none!important}
+  g.node.on circle.body{filter:none}
+}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dagre/0.8.5/dagre.min.js" onerror="window.NO_DAGRE=true"></script>
+</head>
+<body>
+<header class="top">
+  <button class="btn icon" id="libBtn" title="Show or hide the regex library" aria-label="Library">☰ <span class="hide-sm">Library</span></button>
+  <h1>Regex <span class="arrow">→</span> State Machine</h1>
+  <div class="spacer"></div>
+  <button class="btn" id="helpBtn" title="What's going on?"><span class="hide-sm">What's going on?</span><span class="show-sm">?</span></button>
+  <button class="btn" id="shareBtn" title="Copy a link to this regex and test string">Share</button>
+  <button class="btn icon" id="themeBtn" title="Light / dark" aria-label="Toggle theme"><svg width="16" height="16" viewBox="0 0 16 16" style="display:block"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
+</header>
+<div class="app" id="app">
+  <aside class="lib" id="lib" aria-label="Regex library"></aside>
+  <main>
+    <section class="panel inputs" id="inputs">
+      <div class="row">
+        <span class="lbl">regex</span>
+        <div class="edwrap" id="reWrap">
+          <div class="mirror" id="reMirror" aria-hidden="true"></div>
+          <input class="ed" id="re" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Regular expression">
+        </div>
+        <button class="btn flag" id="flagI" aria-pressed="false" title="Case-insensitive flag (i)">i</button>
+      </div>
+      <div class="knob" id="knob" hidden>
+        <span class="lbl"></span>
+        <span>n</span><input type="range" id="knobIn" min="1" max="13" value="3"><span class="val" id="knobVal">3</span>
+        <span id="knobInfo"></span>
+      </div>
+      <div class="row" id="tsRow">
+        <span class="lbl">text</span>
+        <div class="edwrap" id="tsWrap">
+          <div class="mirror tmirror" id="tsMirror" aria-hidden="true"></div>
+          <textarea class="ed" id="ts" rows="1" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Test string"></textarea>
+        </div>
+      </div>
+      <div class="row">
+        <span class="lbl"></span>
+        <div class="seg" role="group" aria-label="Match mode">
+          <button id="mFull" aria-pressed="true" title="Does the whole text fit the regex?">Full match</button>
+          <button id="mFind" aria-pressed="false" title="Find every match inside a longer text">Find in text</button>
+        </div>
+        <div class="transport">
+          <button class="btn" id="bStart" title="Back to start" aria-label="Back to start">⏮</button>
+          <button class="btn" id="bBack" title="Step back" aria-label="Step back">◀</button>
+          <button class="btn" id="bPlay" title="Play" aria-label="Play">▶</button>
+          <button class="btn" id="bFwd" title="Step forward" aria-label="Step forward">▶|</button>
+          <input type="range" id="scrub" min="0" max="0" value="0" aria-label="Position in text">
+        </div>
+        <div class="verdict" id="verdict">–</div>
+      </div>
+      <div class="hint" id="hint"><b>Type here and watch the machine.</b> Hover over the regex to see which states each part built.</div>
+      <div class="note limit" id="limitNote" hidden></div>
+      <div class="note anch" id="anchNote" hidden><span class="ic">⚓</span><p>This regex is anchored with <code>^…$</code>, so in find mode it only matches the whole text. <button class="linkbtn" id="dropAnch">Drop the anchors</button></p></div>
+      <div class="note lazy" id="lazyNote" hidden><span class="ic">🐢</span><p><code>*?</code> is lazy: it changes <i>which</i> match is found (try find mode), not <i>whether</i> one exists. The machine is the same.</p></div>
+      <div class="note lesson" id="lesson" hidden></div>
+    </section>
+
+    <section class="panel stage" id="stage">
+      <div class="gbar">
+        <div class="seg" role="group" aria-label="Machine view">
+          <button id="vNFA" aria-pressed="true" title="Nondeterministic: many states can be lit at once">NFA<span class="n" id="cNFA"></span></button>
+          <button id="vDFA" aria-pressed="false" title="Deterministic: exactly one state is lit">DFA<span class="n" id="cDFA"></span></button>
+          <button id="vMIN" aria-pressed="false" title="The smallest DFA that does the same job">Minimized<span class="n" id="cMIN"></span></button>
+        </div>
+        <div class="zoom">
+          <button class="btn" id="zIn" title="Zoom in" aria-label="Zoom in">+</button>
+          <button class="btn" id="zOut" title="Zoom out" aria-label="Zoom out">−</button>
+          <button class="btn" id="zFit" title="Fit to screen">fit</button>
+        </div>
+      </div>
+      <svg id="g" aria-label="State machine diagram">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,1L10,5L0,9z" fill="var(--edge)"/></marker>
+          <marker id="arE" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,1L10,5L0,9z" fill="var(--eps)"/></marker>
+          <marker id="arS" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,1L10,5L0,9z" fill="var(--bad)"/></marker>
+          <marker id="arOn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1L10,5L0,9z" fill="var(--accent)"/></marker>
+        </defs>
+        <g id="vp"></g>
+      </svg>
+      <div class="toobig" id="toobig" hidden></div>
+      <div class="caption"><span class="pill" id="caption"></span></div>
+    </section>
+
+    <div class="below">
+      <section class="panel work" id="work">
+        <h3>Work done</h3>
+        <div class="meter">
+          <span>State machine</span><div class="bar mc"><i id="mcBar"></i></div><span class="num" id="mcNum"></span>
+          <span>Backtracking</span><div class="bar bt"><i id="btBar"></i></div><span class="num" id="btNum"></span>
+        </div>
+        <div class="hint" id="workHint" style="margin-top:6px"></div>
+        <div class="growth" id="growth" hidden>
+          <svg id="growthSvg" viewBox="0 0 420 150"></svg>
+          <div class="hint" id="growthHint"></div>
+        </div>
+      </section>
+
+      <details class="panel explain" id="explain">
+        <summary>What's going on?</summary>
+        <section>
+          <h4>1. A regex is a recipe for a machine</h4>
+          <p>Each piece of the regex builds a few states (circles) and arrows. Hover over the regex and the parts it built light up.</p>
+          <div class="acts"><button class="btn" data-go="ab-star-c">Try <code>ab*c</code></button></div>
+        </section>
+        <section>
+          <h4>2. Many states at once (NFA)</h4>
+          <p>Right now <span class="live" id="liveCount">0</span> states are lit. An NFA keeps every option open and follows <b>ε-arrows</b> (dashed) for free.</p>
+          <div class="acts"><button class="btn" data-go="textbook">Load <code>(a|b)*abb</code></button><button class="btn" data-act="nfa">Show NFA</button></div>
+        </section>
+        <section>
+          <h4>3. One state at a time (DFA)</h4>
+          <p>Treat each <i>set</i> of lit NFA states as one new state and you get a DFA: exactly one lit state, ever. But there can be up to 2<sup>n</sup> such sets.</p>
+          <div class="acts"><button class="btn" data-act="dfa">Show DFA</button><button class="btn" data-go="explosion">See it explode</button></div>
+        </section>
+        <section>
+          <h4>4. What machines can't do</h4>
+          <p>The only memory a machine has is <b>which state it's in</b>. With finitely many states it can't remember a whole word, or count brackets without limit.</p>
+          <div class="acts"><button class="btn" data-go="repeat-word">Try <code>(\w+) \1</code></button><button class="btn" data-go="balanced">Balanced brackets</button></div>
+        </section>
+      </details>
+    </div>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+<script id="library" type="application/json">
+[
+ {
+  "id": "ab-star-c",
+  "name": "a, some b's, c",
+  "category": "Warm-ups",
+  "regex": "ab*c",
+  "flags": "",
+  "source": "The smallest interesting machine: a loop for b*.",
+  "shouldMatch": [
+   "abbbc",
+   "ac",
+   "abc"
+  ],
+  "shouldFail": [
+   "abb",
+   "abcc",
+   "bc"
+  ],
+  "lesson": "A star is just an arrow that loops back."
+ },
+ {
+  "id": "textbook",
+  "name": "Ends in abb",
+  "category": "Warm-ups",
+  "regex": "(a|b)*abb",
+  "flags": "",
+  "source": "The classic example from the Dragon Book (Aho, Sethi, Ullman).",
+  "shouldMatch": [
+   "aababb",
+   "abb",
+   "babbabb"
+  ],
+  "shouldFail": [
+   "abba",
+   "ab",
+   "bbb"
+  ],
+  "lesson": "The NFA guesses where 'abb' starts; the DFA just remembers the last few letters."
+ },
+ {
+  "id": "ab-or-a",
+  "name": "(ab|a)*",
+  "category": "Warm-ups",
+  "regex": "(ab|a)*",
+  "flags": "",
+  "source": "A star around a choice.",
+  "shouldMatch": [
+   "abaab",
+   "aaa",
+   ""
+  ],
+  "shouldFail": [
+   "abb",
+   "b",
+   "ba b"
+  ],
+  "lesson": "After an 'a' the NFA keeps two options open: another 'a', or a 'b'."
+ },
+ {
+  "id": "nl-postcode",
+  "name": "Dutch postal code",
+  "category": "Real world",
+  "regex": "^[1-9][0-9]{3} ?(?:[A-RT-Z][A-Z]|S[BCE-RT-Z])$",
+  "flags": "i",
+  "source": "PostNL format: 4 digits (no leading 0), optional space, 2 letters. SA, SD and SS are never used.",
+  "shouldMatch": [
+   "1234 AB",
+   "1234ab",
+   "9999ZZ"
+  ],
+  "shouldFail": [
+   "0123 AB",
+   "1234 SS",
+   "12345 AB"
+  ],
+  "lesson": "People write (?!SA|SD|SS) for the banned pairs, but plain states can do it: no lookahead needed."
+ },
+ {
+  "id": "nl-mobile",
+  "name": "Dutch mobile number",
+  "category": "Real world",
+  "regex": "^(?:\\+31|0031|0)6[ -]?[1-9][0-9]{7}$",
+  "flags": "",
+  "source": "Dutch mobile numbers: 06 plus 8 digits, or +31 6 / 0031 6 internationally.",
+  "shouldMatch": [
+   "0612345678",
+   "+31612345678",
+   "06-12345678"
+  ],
+  "shouldFail": [
+   "0712345678",
+   "061234567",
+   "+3106123456"
+  ],
+  "lesson": "Three ways to start, one shared tail: the paths merge into the same states."
+ },
+ {
+  "id": "iban",
+  "name": "IBAN (shape only)",
+  "category": "Real world",
+  "regex": "^[A-Z]{2}[0-9]{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?$",
+  "flags": "",
+  "source": "ISO 13616: country code, 2 check digits, then the account in blocks of 4.",
+  "shouldMatch": [
+   "NL91ABNA0417164300",
+   "NL91 ABNA 0417 1643 00",
+   "DE89 3704 0044 0532 0130 00"
+  ],
+  "shouldFail": [
+   "NL91 ABNA",
+   "91NL ABNA 0417 1643 00",
+   "NL9 ABNA 0417 1643"
+  ],
+  "lesson": "The regex checks the shape. The mod-97 checksum is done in code."
+ },
+ {
+  "id": "iso-date",
+  "name": "ISO 8601 date",
+  "category": "Real world",
+  "regex": "^\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])$",
+  "flags": "",
+  "source": "YYYY-MM-DD, the format in HTML date inputs and most APIs.",
+  "shouldMatch": [
+   "2026-12-09",
+   "1999-01-31",
+   "2023-02-30"
+  ],
+  "shouldFail": [
+   "2026-13-01",
+   "2026-1-9",
+   "2026-12-32"
+  ],
+  "lesson": "2023-02-30 passes: the machine knows digits, not calendars."
+ },
+ {
+  "id": "time24",
+  "name": "24-hour time",
+  "category": "Real world",
+  "regex": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
+  "flags": "",
+  "source": "HH:MM on a 24-hour clock.",
+  "shouldMatch": [
+   "09:30",
+   "23:59",
+   "00:00"
+  ],
+  "shouldFail": [
+   "24:00",
+   "9:30",
+   "12:60"
+  ],
+  "lesson": "'2' as a first digit sends the machine down a stricter path: only 0-3 may follow."
+ },
+ {
+  "id": "hex-color",
+  "name": "CSS hex color",
+  "category": "Real world",
+  "regex": "^#(?:[0-9a-f]{3}){1,2}$",
+  "flags": "i",
+  "source": "#rgb or #rrggbb, as in CSS.",
+  "shouldMatch": [
+   "#C0FFEE",
+   "#fff",
+   "#1a2b3c"
+  ],
+  "shouldFail": [
+   "#ffff",
+   "#12345g",
+   "fff"
+  ],
+  "lesson": "{1,2} of 3 hex digits means: accept after exactly 3 or 6. Count the states between the double rings."
+ },
+ {
+  "id": "uuid",
+  "name": "UUID",
+  "category": "Real world",
+  "regex": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+  "flags": "i",
+  "source": "RFC 9562 UUIDs: version digit 1-8, variant digit 8, 9, a or b.",
+  "shouldMatch": [
+   "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+   "123e4567-e89b-12d3-a456-426614174000"
+  ],
+  "shouldFail": [
+   "123e4567-e89b-02d3-a456-426614174000",
+   "f47ac10b58cc4372a5670e02b2c3d479"
+  ],
+  "lesson": "No choices at all: a UUID machine is one long line of states."
+ },
+ {
+  "id": "semver",
+  "name": "Semantic version",
+  "category": "Real world",
+  "regex": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$",
+  "flags": "",
+  "source": "The official regex suggested on semver.org.",
+  "shouldMatch": [
+   "1.0.0",
+   "2.1.3-alpha.1+build.5",
+   "10.20.30-rc.1"
+  ],
+  "shouldFail": [
+   "01.0.0",
+   "1.0",
+   "1.0.0-01"
+  ],
+  "lesson": "The capture groups don't matter to the machine: same states with or without them."
+ },
+ {
+  "id": "ipv4-naive",
+  "name": "IPv4, naive",
+  "category": "Real world",
+  "regex": "^\\d+\\.\\d+\\.\\d+\\.\\d+$",
+  "flags": "",
+  "source": "The version everyone writes first.",
+  "shouldMatch": [
+   "192.168.1.1",
+   "999.999.999.999"
+  ],
+  "shouldFail": [
+   "1.2.3",
+   "1.2.3.4."
+  ],
+  "lesson": "999.999.999.999 sails through. Compare with the strict version."
+ },
+ {
+  "id": "ipv4-strict",
+  "name": "IPv4, strict 0-255",
+  "category": "Real world",
+  "regex": "^(?:(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)$",
+  "flags": "",
+  "source": "Each part spelled out: 250-255, 200-249, 100-199, 0-99.",
+  "shouldMatch": [
+   "192.168.1.1",
+   "255.255.255.255",
+   "0.0.0.0"
+  ],
+  "shouldFail": [
+   "256.1.1.1",
+   "999.999.999.999",
+   "01.2.3.4"
+  ],
+  "lesson": "Checking 0-255 costs a lot more states than \\d+. Switch views to see how many."
+ },
+ {
+  "id": "email-naive",
+  "name": "Email, naive",
+  "category": "Real world",
+  "regex": "^\\S+@\\S+\\.\\S+$",
+  "flags": "",
+  "source": "Something, an @, something, a dot, something.",
+  "shouldMatch": [
+   "jan@example.nl",
+   "a@b@c.d"
+  ],
+  "shouldFail": [
+   "jan@example",
+   "jan smit@example.nl"
+  ],
+  "lesson": "a@b@c.d gets in. Now look at the WHATWG one."
+ },
+ {
+  "id": "email-whatwg",
+  "name": "Email, WHATWG <input type=email>",
+  "category": "Real world",
+  "regex": "^[a-zA-Z0-9.!#$%&'*+\\/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$",
+  "flags": "",
+  "source": "The pattern in the HTML Living Standard for <input type=email> (a 'willful violation' of RFC 5322).",
+  "shouldMatch": [
+   "jan@example.nl",
+   "a.b+tag@sub.example.co",
+   "jan@localhost"
+  ],
+  "shouldFail": [
+   "jan@-example.nl",
+   "jan@example..nl",
+   "jan@ex_ample.nl"
+  ],
+  "lesson": "{0,61} means 61 copies of a state: counting to a limit costs one state per step."
+ },
+ {
+  "id": "url",
+  "name": "http(s) URL",
+  "category": "Real world",
+  "regex": "^https?:\\/\\/(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+[a-z]{2,}(?::\\d{1,5})?(?:\\/[^\\s?#]*)?(?:\\?[^\\s#]*)?(?:#\\S*)?$",
+  "flags": "i",
+  "source": "A practical URL check: scheme, host, optional port, path, query and fragment.",
+  "shouldMatch": [
+   "https://doodles.feib.nl/",
+   "http://example.com:8080/a/b?x=1#top"
+  ],
+  "shouldFail": [
+   "ftp://example.com",
+   "https://localhost/",
+   "https://exa mple.com"
+  ],
+  "lesson": "Each optional part is a side road that can be skipped with an ε-arrow."
+ },
+ {
+  "id": "float",
+  "name": "Number with exponent",
+  "category": "Real world",
+  "regex": "^[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d+)?$",
+  "flags": "i",
+  "source": "Floats and scientific notation, as in JSON-ish or CSV data.",
+  "shouldMatch": [
+   "3.14",
+   "-0.5e-10",
+   ".5",
+   "6.022E23"
+  ],
+  "shouldFail": [
+   ".",
+   "1e",
+   "e5"
+  ],
+  "lesson": "'1e' gets stuck in a non-accepting state: the machine wants digits after the e."
+ },
+ {
+  "id": "div3",
+  "name": "Binary, divisible by 3",
+  "category": "Surprising",
+  "regex": "^(?:0|1(?:01*0)*1)*$",
+  "flags": "",
+  "source": "A classic: the remainder mod 3 is all the machine needs to remember.",
+  "shouldMatch": [
+   "0",
+   "11",
+   "110",
+   "1001",
+   "1111"
+  ],
+  "shouldFail": [
+   "1",
+   "10",
+   "100",
+   "101"
+  ],
+  "lesson": "Switch to the minimized DFA: 3 states, one per remainder 0, 1, 2. It's doing arithmetic."
+ },
+ {
+  "id": "even-even",
+  "name": "Even a's, even b's",
+  "category": "Surprising",
+  "regex": "^(?:aa|bb|(?:ab|ba)(?:aa|bb)*(?:ab|ba))*$",
+  "flags": "",
+  "source": "Textbook exercise: parity of two counters at once.",
+  "shouldMatch": [
+   "aabb",
+   "abab",
+   "baab",
+   ""
+  ],
+  "shouldFail": [
+   "a",
+   "aab",
+   "abbbb"
+  ],
+  "lesson": "The minimized DFA has 4 states: (even, even), (even, odd), (odd, even), (odd, odd)."
+ },
+ {
+  "id": "explosion",
+  "name": "The DFA explosion",
+  "category": "Surprising",
+  "regex": "(a|b)*a(a|b){3}",
+  "flags": "",
+  "knob": {
+   "min": 1,
+   "max": 13
+  },
+  "source": "'The letter n+1 places from the end is an a.' Drag n and watch the DFA count.",
+  "shouldMatch": [
+   "abbb",
+   "babab",
+   "aaaa"
+  ],
+  "shouldFail": [
+   "bbbb",
+   "abbbb",
+   "aab"
+  ],
+  "lesson": "Each +1 on n doubles the DFA: it must remember the last n+1 letters. The NFA only grows by a few states."
+ },
+ {
+  "id": "balanced",
+  "name": "Balanced parentheses",
+  "category": "Limits",
+  "regex": "^(\\((?:[^()]|(?1))*\\))$",
+  "flags": "",
+  "nojs": true,
+  "source": "Needs recursion (?1), a PCRE feature. JavaScript regexes can't do this at all.",
+  "shouldMatch": [
+   "(()())",
+   "((x)(y))",
+   "()"
+  ],
+  "shouldFail": [
+   "(()",
+   "())(",
+   "(()))"
+  ],
+  "lesson": "To match nesting you must count open brackets, and unlimited counting needs unlimited states."
+ },
+ {
+  "id": "balanced-3",
+  "name": "Parentheses, depth ≤ 3",
+  "category": "Limits",
+  "regex": "^(?:\\((?:\\((?:\\(\\))*\\))*\\))*$",
+  "flags": "",
+  "source": "With a depth limit it is regular again.",
+  "shouldMatch": [
+   "()",
+   "(()())",
+   "((()))()"
+  ],
+  "shouldFail": [
+   "(((())))",
+   "(()",
+   "())"
+  ],
+  "lesson": "One state per depth level. Depth 4 needs one more; unlimited depth needs infinitely many."
+ },
+ {
+  "id": "repeat-word",
+  "name": "Repeated word",
+  "category": "Limits",
+  "regex": "(\\w+) \\1",
+  "flags": "",
+  "source": "Finds 'the the' typos. Uses a backreference.",
+  "shouldMatch": [
+   "the the",
+   "hey hey"
+  ],
+  "shouldFail": [
+   "the then",
+   "the cat"
+  ],
+  "lesson": "A machine can't remember an arbitrary word to compare it later: \\1 needs memory."
+ },
+ {
+  "id": "no-password",
+  "name": "Must not contain 'password'",
+  "category": "Limits",
+  "regex": "^(?!.*password).*$",
+  "flags": "i",
+  "source": "A common password-policy trick using negative lookahead.",
+  "shouldMatch": [
+   "hunter2",
+   "correct horse"
+  ],
+  "shouldFail": [
+   "mypassword1",
+   "MyPassword"
+  ],
+  "lesson": "The machine can't peek ahead. (The language is regular, but the machine has to be built another way.)"
+ },
+ {
+  "id": "redos-nested",
+  "name": "Nested quantifier",
+  "category": "Danger zone",
+  "regex": "(a+)+$",
+  "flags": "",
+  "mode": "find",
+  "growth": {
+   "unit": "a",
+   "tail": "!",
+   "max": 26
+  },
+  "source": "The textbook ReDoS pattern (OWASP).",
+  "shouldMatch": [
+   "aaaa",
+   "xaaa"
+  ],
+  "shouldFail": [
+   "aaaaaaaaaaaaaaaaaaaa!",
+   "aaaa!"
+  ],
+  "lesson": "Backtracking tries every way to split the a's: it doubles with each one. The machine just reads once."
+ },
+ {
+  "id": "redos-12",
+  "name": "(.*a){12}",
+  "category": "Danger zone",
+  "regex": "(.*a){12}",
+  "flags": "",
+  "mode": "find",
+  "growth": {
+   "unit": "a",
+   "tail": "xxxxxxxxxx",
+   "max": 11
+  },
+  "source": "Repeated wildcards: each copy of .* can take any slice.",
+  "shouldMatch": [
+   "aaaaaaaaaaaa",
+   "xaxaxaxaxaxaxaxaxaxaxaxa"
+  ],
+  "shouldFail": [
+   "aaaaaaaaaaa",
+   "aaaaaaaaxxxxxx"
+  ],
+  "lesson": "Ways to split the text grow combinatorially for the backtracker; the machine never looks back."
+ },
+ {
+  "id": "redos-so",
+  "name": "Trailing whitespace (Stack Overflow 2016)",
+  "category": "Danger zone",
+  "regex": "\\s+$",
+  "flags": "",
+  "mode": "find",
+  "growth": {
+   "unit": " ",
+   "pre": "x",
+   "tail": "x",
+   "max": 40,
+   "scale": 250
+  },
+  "source": "A trim regex like this took Stack Overflow down in July 2016: a post had about 20,000 spaces in a row.",
+  "shouldMatch": [
+   "hello   ",
+   "tab\t"
+  ],
+  "shouldFail": [
+   "a     b",
+   "no spaces"
+  ],
+  "lesson": "Not exponential, just quadratic. With 20,000 spaces that is 200 million steps."
+ }
+]
+</script>
+<script>
+/* ===== Regex → State Machine engine (no regex libraries) =====
+   parse → AST (with source spans) → Thompson ε-NFA → subset DFA → Hopcroft minimisation
+   plus: Pike VM (leftmost-first spans), backtracking matcher with step counter. */
+(function (root) {
+'use strict';
+const MAXC = 0xFFFF;
+const INF = Infinity;
+
+/* ---------- character sets: sorted, disjoint [lo,hi] ranges ---------- */
+function norm(r) {
+  r = r.map(x => [x[0], x[1]]).sort((a, b) => a[0] - b[0]);
+  const out = [];
+  for (const [a, b] of r) {
+    const last = out[out.length - 1];
+    if (last && a <= last[1] + 1) last[1] = Math.max(last[1], b);
+    else out.push([a, b]);
+  }
+  return out;
+}
+function neg(r) {
+  const out = []; let p = 0;
+  for (const [a, b] of r) { if (a > p) out.push([p, a - 1]); p = b + 1; }
+  if (p <= MAXC) out.push([p, MAXC]);
+  return out;
+}
+function inSet(r, c) {
+  let lo = 0, hi = r.length - 1;
+  while (lo <= hi) {
+    const m = (lo + hi) >> 1;
+    if (c < r[m][0]) hi = m - 1; else if (c > r[m][1]) lo = m + 1; else return true;
+  }
+  return false;
+}
+function setEq(a, b) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i][0] !== b[i][0] || a[i][1] !== b[i][1]) return false;
+  return true;
+}
+const SET_D = [[48, 57]];
+const SET_W = [[48, 57], [65, 90], [95, 95], [97, 122]];
+const SET_S = norm([[9, 13], [32, 32], [0xa0, 0xa0], [0x1680, 0x1680], [0x2000, 0x200a], [0x2028, 0x2029],
+  [0x202f, 0x202f], [0x205f, 0x205f], [0x3000, 0x3000], [0xfeff, 0xfeff]]);
+const SET_DOT = neg([[10, 10], [13, 13], [0x2028, 0x2029]]);
+const SET_ANY = [[0, MAXC]];
+
+/* case folding, JS non-unicode semantics: Canonicalize = toUpperCase unless it maps non-ASCII to ASCII */
+let FOLD = null;
+function canon(c) {
+  const u = String.fromCharCode(c).toUpperCase();
+  if (u.length !== 1) return c;
+  const cu = u.charCodeAt(0);
+  if (c >= 128 && cu < 128) return c;
+  return cu;
+}
+function initFold() {
+  if (FOLD) return;
+  const groups = new Map();
+  for (let c = 0; c <= MAXC; c++) {
+    const k = canon(c);
+    if (k === c && !groups.has(k)) continue;
+    if (!groups.has(k)) groups.set(k, [k]);
+    if (k !== c) groups.get(k).push(c);
+  }
+  FOLD = [...groups.values()].filter(g => g.length > 1);
+}
+function foldSet(r) {
+  initFold();
+  const add = [];
+  for (const g of FOLD) {
+    let any = false;
+    for (const c of g) if (inSet(r, c)) { any = true; break; }
+    if (any) for (const c of g) add.push([c, c]);
+  }
+  return add.length ? norm(r.concat(add)) : r;
+}
+
+/* ---------- labels ---------- */
+function chStr(c, inClass) {
+  const named = { 9: '\\t', 10: '\\n', 11: '\\v', 12: '\\f', 13: '\\r', 32: '␣' };
+  if (named[c]) return named[c];
+  if (c < 32 || c === 127) return '\\x' + c.toString(16).padStart(2, '0');
+  if (c >= 0x80 && c < 0xa1) return '\\x' + c.toString(16);
+  if (c > 0xff && (c < 0x370 || c > 0x24ff)) return '\\u' + c.toString(16).padStart(4, '0');
+  const ch = String.fromCharCode(c);
+  if (inClass && '\\]^-['.includes(ch)) return '\\' + ch;
+  return ch;
+}
+function rangesInner(r) {
+  let s = '';
+  for (const [a, b] of r) {
+    if (a === b) s += chStr(a, true);
+    else if (b === a + 1) s += chStr(a, true) + chStr(b, true);
+    else s += chStr(a, true) + '-' + chStr(b, true);
+  }
+  return s;
+}
+function setLabel(r) {
+  if (!r.length) return '∅';
+  if (setEq(r, SET_DOT)) return '.';
+  if (setEq(r, SET_ANY)) return 'any';
+  if (r.length === 1 && r[0][0] === r[0][1]) return chStr(r[0][0], false);
+  const named = [[SET_S, '\\s'], [SET_W, '\\w']];
+  for (const [s, n] of named) {
+    if (setEq(r, s)) return n;
+    if (setEq(r, neg(s))) return n.toUpperCase();
+  }
+  const pos = '[' + rangesInner(r) + ']';
+  const n = neg(r);
+  if (setEq(n, SET_S)) return '\\S';
+  const ng = n.length && n.length < r.length ? '[^' + rangesInner(n) + ']' : null;
+  return ng && ng.length < pos.length ? ng : pos;
+}
+
+/* ---------- parser ---------- */
+function RegexError(pos, msg, end) { this.regexError = true; this.pos = pos; this.end = end == null ? pos + 1 : end; this.msg = msg; }
+
+function parse(src, flags) {
+  flags = flags || '';
+  const icase = flags.includes('i');
+  let i = 0, ncap = 0, nid = 0;
+  const names = {};
+  const tokens = [];
+  const features = new Set();
+  // pre-count capture groups (for \N interpretation)
+  let totalCaps = 0;
+  {
+    let inCls = false;
+    for (let j = 0; j < src.length; j++) {
+      const c = src[j];
+      if (c === '\\') { j++; continue; }
+      if (inCls) { if (c === ']') inCls = false; continue; }
+      if (c === '[') { inCls = true; continue; }
+      if (c === '(') {
+        if (src[j + 1] !== '?') totalCaps++;
+        else if (src[j + 2] === '<' && src[j + 3] !== '=' && src[j + 3] !== '!') totalCaps++;
+      }
+    }
+  }
+  const err = (msg, pos, end) => { throw new RegexError(pos == null ? i : pos, msg, end); };
+  const tok = (a, b, k) => tokens.push({ a, b, k });
+  const node = (o) => { o.id = nid++; return o; };
+  const mkSet = (r, negate) => { let s = norm(r); if (icase) s = foldSet(s); return negate ? neg(s) : s; };
+
+  function parseAlt() {
+    const start = i;
+    const alts = [parseSeq()];
+    while (src[i] === '|') { tok(i, i + 1, 'alt'); i++; alts.push(parseSeq()); }
+    return alts.length === 1 ? alts[0] : node({ type: 'alt', alts, span: [start, i] });
+  }
+  function parseSeq() {
+    const start = i; const items = [];
+    while (i < src.length && src[i] !== '|' && src[i] !== ')') items.push(parseQuant());
+    if (!items.length) return node({ type: 'empty', span: [start, start] });
+    if (items.length === 1) return items[0];
+    return node({ type: 'cat', items, span: [start, i] });
+  }
+  function peekQuant(at) {
+    const c = src[at];
+    if (c === '*') return { min: 0, max: INF, len: 1 };
+    if (c === '+') return { min: 1, max: INF, len: 1 };
+    if (c === '?') return { min: 0, max: 1, len: 1 };
+    if (c === '{') {
+      const m = /^\{(\d+)(,(\d*))?\}/.exec(src.slice(at));
+      if (!m) return null;
+      const min = +m[1];
+      const max = m[2] ? (m[3] === '' ? INF : +m[3]) : min;
+      return { min, max, len: m[0].length };
+    }
+    return null;
+  }
+  function parseQuant() {
+    const start = i;
+    let atom = parseAtom();
+    const q = peekQuant(i);
+    if (!q) return atom;
+    const qpos = i;
+    if (['bol', 'eol', 'wordb'].includes(atom.type) || (atom.type === 'look' && atom.behind)) err('nothing to repeat', qpos, qpos + q.len);
+    if (q.min > q.max) err('numbers out of order in {} quantifier', qpos, qpos + q.len);
+    i += q.len;
+    let greedy = true;
+    if (src[i] === '?') { greedy = false; i++; features.add('lazy'); }
+    tok(qpos, i, 'quant');
+    atom = node({ type: 'rep', min: q.min, max: q.max, greedy, child: atom, span: [start, i], qspan: [qpos, i] });
+    if (peekQuant(i)) err('nothing to repeat', i, i + 1);
+    return atom;
+  }
+  function parseEscapeChar(inClass) {
+    // at src[i] === '\\'; returns {set} or {char} ; advances i
+    const s = i;
+    i++;
+    if (i >= src.length) err('\\ at end of pattern', s, s + 1);
+    const c = src[i];
+    i++;
+    const cls = { d: [SET_D, false], D: [SET_D, true], w: [SET_W, false], W: [SET_W, true], s: [SET_S, false], S: [SET_S, true] };
+    if (cls[c]) { const [set, n] = cls[c]; return { set: n ? neg(set) : set, isClass: true }; }
+    const simple = { t: 9, n: 10, v: 11, f: 12, r: 13 };
+    if (c in simple) return { char: simple[c] };
+    if (c === 'b' && inClass) return { char: 8 };
+    if (c === '0' && !/[0-9]/.test(src[i] || '')) return { char: 0 };
+    if (c === 'x') {
+      const m = /^[0-9a-fA-F]{2}/.exec(src.slice(i));
+      if (m) { i += 2; return { char: parseInt(m[0], 16) }; }
+      return { char: 120 };
+    }
+    if (c === 'u') {
+      const m = /^[0-9a-fA-F]{4}/.exec(src.slice(i));
+      if (m) { i += 4; return { char: parseInt(m[0], 16) }; }
+      return { char: 117 };
+    }
+    if (c === 'c') {
+      const l = src[i];
+      if (l && /[a-zA-Z]/.test(l)) { i++; return { char: l.charCodeAt(0) % 32 }; }
+      i--; return { char: 92 };
+    }
+    if (/[0-7]/.test(c) && inClass) { // legacy octal in class
+      let v = c.charCodeAt(0) - 48;
+      while (/[0-7]/.test(src[i] || '') && v * 8 + (src.charCodeAt(i) - 48) <= 255) { v = v * 8 + (src.charCodeAt(i) - 48); i++; }
+      return { char: v };
+    }
+    return { char: c.charCodeAt(0) };
+  }
+  function parseClass() {
+    const start = i; i++;
+    let negate = false;
+    if (src[i] === '^') { negate = true; i++; }
+    const ranges = [];
+    let first = true;
+    while (true) {
+      if (i >= src.length) err('missing ] for this class', start, start + 1);
+      if (src[i] === ']') { i++; break; }
+      first = false;
+      const aPos = i;
+      const a = classAtom();
+      if (src[i] === '-' && src[i + 1] !== ']' && i + 1 < src.length) {
+        const dash = i; i++;
+        const bPos = i;
+        const b = classAtom();
+        if (a.set || b.set) { // annex B: treat '-' literally
+          if (a.set) ranges.push(...a.set); else ranges.push([a.char, a.char]);
+          ranges.push([45, 45]);
+          if (b.set) ranges.push(...b.set); else ranges.push([b.char, b.char]);
+        } else {
+          if (a.char > b.char) err('range out of order in character class', aPos, i);
+          ranges.push([a.char, b.char]);
+        }
+        void dash; void bPos;
+      } else {
+        if (a.set) ranges.push(...a.set); else ranges.push([a.char, a.char]);
+      }
+    }
+    void first;
+    tok(start, i, 'class');
+    return node({ type: 'char', set: mkSet(ranges, negate), span: [start, i], cls: true });
+  }
+  function classAtom() {
+    if (src[i] === '\\') return parseEscapeChar(true);
+    return { char: src.charCodeAt(i++) };
+  }
+  function parseAtom() {
+    const start = i;
+    const c = src[i];
+    if (c === '(') return parseGroup();
+    if (c === '[') return parseClass();
+    if (c === '.') { i++; tok(start, i, 'dot'); return node({ type: 'char', set: SET_DOT, span: [start, i] }); }
+    if (c === '^') { i++; tok(start, i, 'anchor'); return node({ type: 'bol', span: [start, i] }); }
+    if (c === '$') { i++; tok(start, i, 'anchor'); return node({ type: 'eol', span: [start, i] }); }
+    if (c === '*' || c === '+' || c === '?') err('nothing to repeat', i, i + 1);
+    if (c === '{' && peekQuant(i)) err('nothing to repeat', i, i + peekQuant(i).len);
+    if (c === '\\') {
+      const n = src[i + 1];
+      if (n === 'b' || n === 'B') {
+        i += 2; tok(start, i, 'look'); features.add('wordb');
+        return node({ type: 'wordb', neg: n === 'B', span: [start, i] });
+      }
+      if (n && /[1-9]/.test(n)) {
+        const m = /^[1-9][0-9]*/.exec(src.slice(i + 1));
+        const num = +m[0];
+        if (num <= totalCaps) {
+          i += 1 + m[0].length; tok(start, i, 'backref'); features.add('backref');
+          return node({ type: 'backref', idx: num, span: [start, i] });
+        }
+        // legacy: octal escape or identity
+        i++;
+        if (/[0-7]/.test(src[i])) {
+          let v = 0; let k = 0;
+          while (k < 3 && /[0-7]/.test(src[i] || '') && v * 8 + (src.charCodeAt(i) - 48) <= 255) { v = v * 8 + (src.charCodeAt(i) - 48); i++; k++; }
+          tok(start, i, 'esc');
+          return node({ type: 'char', set: mkSet([[v, v]]), span: [start, i] });
+        }
+        const ch = src.charCodeAt(i++);
+        tok(start, i, 'esc');
+        return node({ type: 'char', set: mkSet([[ch, ch]]), span: [start, i] });
+      }
+      if (n === 'k' && src[i + 2] === '<' && Object.keys(names).length + (/\(\?<[^=!]/.test(src) ? 1 : 0) > 0) {
+        const m = /^<([A-Za-z_$][\w$]*)>/.exec(src.slice(i + 2));
+        if (!m) err('invalid named reference', i, i + 2);
+        i += 2 + m[0].length; tok(start, i, 'backref'); features.add('backref');
+        return node({ type: 'backref', name: m[1], span: [start, i] });
+      }
+      const e = parseEscapeChar(false);
+      tok(start, i, 'esc');
+      if (e.set) return node({ type: 'char', set: e.set, span: [start, i], cls: true });
+      return node({ type: 'char', set: mkSet([[e.char, e.char]]), span: [start, i] });
+    }
+    i++;
+    if (c === ')') err('unmatched )', start, i);
+    const code = c.charCodeAt(0);
+    tok(start, i, 'lit');
+    return node({ type: 'char', set: mkSet([[code, code]]), span: [start, i] });
+  }
+  function parseGroup() {
+    const start = i;
+    i++;
+    let kind = 'cap', name = null, behind = false, negL = false, recurse = null;
+    if (src[i] === '?') {
+      const rest = src.slice(i);
+      if (rest.startsWith('?:')) { kind = 'nocap'; i += 2; }
+      else if (rest.startsWith('?=')) { kind = 'look'; i += 2; }
+      else if (rest.startsWith('?!')) { kind = 'look'; negL = true; i += 2; }
+      else if (rest.startsWith('?<=')) { kind = 'look'; behind = true; i += 3; }
+      else if (rest.startsWith('?<!')) { kind = 'look'; behind = true; negL = true; i += 3; }
+      else if (/^\?<[A-Za-z_$][\w$]*>/.test(rest)) {
+        const m = /^\?<([A-Za-z_$][\w$]*)>/.exec(rest);
+        name = m[1]; i += m[0].length;
+      } else if (/^\?(R|0|[1-9]\d*)\)/.test(rest)) {
+        const m = /^\?(R|0|[1-9]\d*)\)/.exec(rest);
+        recurse = m[1]; i += m[0].length;
+        tok(start, i, 'look'); features.add('recurse');
+        return node({ type: 'recurse', target: recurse === 'R' ? 0 : +recurse, span: [start, i] });
+      } else err('unknown group type', i, i + 2);
+    }
+    const headEnd = i;
+    let capIdx = 0;
+    if (kind === 'cap') { capIdx = ++ncap; if (name) names[name] = capIdx; }
+    tok(start, headEnd, kind === 'look' ? 'look' : 'group');
+    const child = parseAlt();
+    if (src[i] !== ')') err('missing ) for this group', start, start + 1);
+    tok(i, i + 1, kind === 'look' ? 'look' : 'group');
+    i++;
+    if (kind === 'look') {
+      features.add(behind ? 'lookbehind' : 'lookahead');
+      return node({ type: 'look', behind, neg: negL, child, span: [start, i] });
+    }
+    return node({ type: 'group', cap: capIdx, name, child, span: [start, i] });
+  }
+
+  const ast = parseAlt();
+  if (i < src.length) err('unmatched )', i, i + 1);
+  // resolve named backrefs
+  (function walk(n) {
+    if (!n) return;
+    if (n.type === 'backref' && n.name) n.idx = names[n.name] || 0;
+    (n.alts || n.items || []).forEach(walk);
+    if (n.child) walk(n.child);
+  })(ast);
+  tokens.sort((a, b) => a.a - b.a);
+  const nonRegular = features.has('backref') || features.has('recurse') || features.has('lookahead') || features.has('lookbehind') || features.has('wordb');
+  return { ast, src, flags, icase, ncap, names, tokens, features, nonRegular, nodeCount: nid };
+}
+
+/* innermost AST node containing source position p */
+function nodeAt(ast, p) {
+  let best = null;
+  (function walk(n) {
+    if (!n) return;
+    if (n.span[0] <= p && p < n.span[1]) {
+      if (!best || (n.span[1] - n.span[0]) <= (best.span[1] - best.span[0])) best = n;
+    }
+    (n.alts || n.items || []).forEach(walk);
+    if (n.child) walk(n.child);
+  })(ast);
+  return best;
+}
+
+/* ---------- Thompson construction (ε-NFA with source spans) ---------- */
+function TooBig(what, count) { this.tooBig = true; this.what = what; this.count = count; }
+
+function buildNFA(parsed, limit) {
+  limit = limit || 4000;
+  const states = [], edges = [];
+  const ns = (span) => {
+    if (states.length >= limit) throw new TooBig('nfa', limit);
+    states.push({ id: states.length, span, out: [] });
+    return states.length - 1;
+  };
+  const edge = (from, to, kind, span, extra, front) => {
+    const e = Object.assign({ id: edges.length, from, to, kind, span }, extra || {});
+    edges.push(e);
+    if (front) states[from].out.unshift(e.id); else states[from].out.push(e.id);
+    return e;
+  };
+  const src = parsed.src;
+  function build(n, from) {
+    switch (n.type) {
+      case 'empty': return from;
+      case 'char': { const t = ns(n.span); edge(from, t, 'char', n.span, { set: n.set }); return t; }
+      case 'cat': { let cur = from; for (const it of n.items) cur = build(it, cur); return cur; }
+      case 'alt': {
+        const ends = n.alts.map(a => build(a, from));
+        const j = ns(n.span);
+        for (const e of ends) edge(e, j, 'eps', n.span);
+        return j;
+      }
+      case 'group': return build(n.child, from);
+      case 'bol': { const t = ns(n.span); edge(from, t, 'bol', n.span); return t; }
+      case 'eol': { const t = ns(n.span); edge(from, t, 'eol', n.span); return t; }
+      case 'look': case 'backref': case 'recurse': case 'wordb': {
+        const t = ns(n.span);
+        const text = src.slice(n.span[0], n.span[1]);
+        edge(from, t, 'skip', n.span, { text });
+        // backrefs and recursion consume text the machine can't predict: allow anything (over-approximation)
+        if (n.type === 'backref' || n.type === 'recurse') edge(t, t, 'char', n.span, { set: SET_ANY, approx: true, text: 'any' });
+        return t;
+      }
+      case 'rep': return buildRep(n, from);
+    }
+    throw new Error('unknown node ' + n.type);
+  }
+  function star(n, from) {
+    const a = ns(n.span);
+    edge(from, a, 'eps', n.span);
+    const e = build(n.child, a);
+    edge(e, a, 'eps', n.span);
+    if (n.greedy) return a;
+    const out = ns(n.span);
+    edge(a, out, 'eps', n.span, null, true);
+    return out;
+  }
+  function plus(n, from) {
+    const a = ns(n.span);
+    edge(from, a, 'eps', n.span);
+    const e = build(n.child, a);
+    edge(e, a, 'eps', n.span);
+    if (n.greedy) return e;
+    const out = ns(n.span);
+    edge(e, out, 'eps', n.span, null, true);
+    return out;
+  }
+  function buildRep(n, from) {
+    const { min, max } = n;
+    if (max === 0) return from;
+    let cur = from;
+    if (max === INF) {
+      for (let k = 0; k < min - 1; k++) cur = build(n.child, cur);
+      return min === 0 ? star(n, cur) : plus(n, cur);
+    }
+    for (let k = 0; k < min; k++) cur = build(n.child, cur);
+    if (max === min) return cur;
+    const skips = [];
+    for (let k = min; k < max; k++) { skips.push(cur); cur = build(n.child, cur); }
+    const out = ns(n.span);
+    for (const s of skips) edge(s, out, 'eps', n.span, null, !n.greedy);
+    edge(cur, out, 'eps', n.span);
+    return out;
+  }
+  const start = ns([0, 0]);
+  const accept = build(parsed.ast, start);
+  const nfa = { states, edges, start, accept, gen: 0, mark: null, parsed };
+  nfa.mark = new Int32Array(states.length);
+  computeAtoms(nfa);
+  return nfa;
+}
+
+function computeAtoms(nfa) {
+  const b = new Set([0]);
+  for (const e of nfa.edges) if (e.kind === 'char') for (const [lo, hi] of e.set) { b.add(lo); if (hi + 1 <= MAXC) b.add(hi + 1); }
+  const starts = [...b].sort((x, y) => x - y);
+  const atoms = starts.map((s, k) => [s, (k + 1 < starts.length ? starts[k + 1] - 1 : MAXC)]);
+  const atomOf = (c) => { let lo = 0, hi = starts.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (starts[m] <= c) lo = m; else hi = m - 1; } return lo; };
+  for (const e of nfa.edges) if (e.kind === 'char') {
+    const list = [];
+    for (const [lo, hi] of e.set) for (let k = atomOf(lo); k < atoms.length && atoms[k][0] <= hi; k++) list.push(k);
+    e.atoms = list;
+  }
+  nfa.atoms = atoms; nfa.atomOf = atomOf;
+}
+
+/* ε-closure; follows ε and ignored (non-regular) edges, ^ only at start, $ only at end */
+function closure(nfa, seeds, atStart, atEnd, used) {
+  const mark = nfa.mark; const gen = ++nfa.gen;
+  const out = [], stack = [];
+  for (const s of seeds) if (mark[s] !== gen) { mark[s] = gen; stack.push(s); }
+  while (stack.length) {
+    const s = stack.pop(); out.push(s);
+    for (const ei of nfa.states[s].out) {
+      const e = nfa.edges[ei];
+      if (e.kind === 'char') continue;
+      if (e.kind === 'bol' && !atStart) continue;
+      if (e.kind === 'eol' && !atEnd) continue;
+      if (used) used.push(ei);
+      if (mark[e.to] !== gen) { mark[e.to] = gen; stack.push(e.to); }
+    }
+  }
+  out.sort((a, b) => a - b);
+  return out;
+}
+
+/* ---------- NFA simulation snapshots (for animation) ---------- */
+function simNFA(nfa, s, find) {
+  const snaps = [];
+  const len = s.length;
+  let used = [];
+  let cur = closure(nfa, [nfa.start], true, len === 0, used);
+  const acc = (set) => set.includes(nfa.accept);
+  snaps.push({ active: cur, eps: used, taken: [], acc: acc(cur) });
+  let work = cur.length;
+  for (let i = 0; i < len; i++) {
+    const c = s.charCodeAt(i);
+    const targets = [], taken = [];
+    for (const st of cur) for (const ei of nfa.states[st].out) {
+      const e = nfa.edges[ei];
+      if (e.kind === 'char' && inSet(e.set, c)) { targets.push(e.to); taken.push(ei); }
+    }
+    if (find) targets.push(nfa.start);
+    used = [];
+    cur = closure(nfa, targets, false, i + 1 === len, used);
+    snaps.push({ active: cur, eps: used, taken, acc: acc(cur) });
+    work += cur.length;
+  }
+  snaps.work = work;
+  return snaps;
+}
+
+/* ---------- subset construction ---------- */
+function buildDFA(nfa, find, cap) {
+  cap = cap || 20000;
+  const K = nfa.atoms.length;
+  const keys = new Map(), sets = [], isStart = [], rows = [], queue = [];
+  const intern = (set, st) => {
+    const key = (st ? 'S' : '') + set.join(',');
+    let id = keys.get(key);
+    if (id === undefined) {
+      id = sets.length; keys.set(key, id); sets.push(set); isStart.push(st); queue.push(id);
+      if (sets.length > cap) throw new TooBig('dfa', cap);
+    }
+    return id;
+  };
+  const start = intern(closure(nfa, [nfa.start], true, false), true);
+  const reinject = find ? [nfa.start] : [];
+  const def = find ? intern(closure(nfa, reinject, false, false), false) : -1;
+  const memo = new Map();
+  let qi = 0;
+  while (qi < queue.length) {
+    const d = queue[qi++];
+    const buckets = new Map();
+    for (const s of sets[d]) for (const ei of nfa.states[s].out) {
+      const e = nfa.edges[ei];
+      if (e.kind !== 'char') continue;
+      for (const a of e.atoms) { let b = buckets.get(a); if (!b) buckets.set(a, b = []); b.push(e.to); }
+    }
+    const row = new Int32Array(K).fill(def);
+    for (const [a, tg] of buckets) {
+      const uniq = [...new Set(tg)].sort((x, y) => x - y);
+      const mk = uniq.join(',');
+      let t = memo.get(mk);
+      if (t === undefined) {
+        const T = closure(nfa, uniq.concat(reinject), false, false);
+        t = T.length ? intern(T, false) : -1;
+        memo.set(mk, t);
+      }
+      row[a] = t;
+    }
+    rows[d] = row;
+  }
+  const n = sets.length;
+  const accEnd = new Uint8Array(n), accMid = new Uint8Array(n);
+  for (let d = 0; d < n; d++) {
+    accMid[d] = sets[d].includes(nfa.accept) ? 1 : 0;
+    accEnd[d] = closure(nfa, sets[d], isStart[d], true).includes(nfa.accept) ? 1 : 0;
+  }
+  return { n, K, sets, rows, start, accEnd, accMid, find, nfa };
+}
+
+/* ---------- Hopcroft minimisation ---------- */
+function minimize(dfa) {
+  const { n, K, rows, find } = dfa;
+  const N = n + 1; // + dead state
+  const delta = new Int32Array(N * K);
+  for (let q = 0; q < n; q++) for (let a = 0; a < K; a++) { const t = rows[q][a]; delta[q * K + a] = t < 0 ? n : t; }
+  for (let a = 0; a < K; a++) delta[n * K + a] = n;
+  const keyOf = (q) => q === n ? (find ? '00' : '0') : (dfa.accEnd[q] ? '1' : '0') + (find ? (dfa.accMid[q] ? '1' : '0') : '');
+  // inverse transitions
+  const invHead = new Int32Array(K * N).fill(-1), invNext = new Int32Array(N * K);
+  for (let q = 0; q < N; q++) for (let a = 0; a < K; a++) {
+    const t = delta[q * K + a], idx = q * K + a;
+    invNext[idx] = invHead[a * N + t]; invHead[a * N + t] = idx;
+  }
+  const blockOf = new Int32Array(N);
+  const blocks = [];
+  const kmap = new Map();
+  for (let q = 0; q < N; q++) {
+    const k = keyOf(q);
+    let b = kmap.get(k);
+    if (b === undefined) { b = blocks.length; kmap.set(k, b); blocks.push([]); }
+    blocks[b].push(q); blockOf[q] = b;
+  }
+  const W = [], inW = new Set();
+  const pushW = (b, a) => { const k = b * K + a; if (!inW.has(k)) { inW.add(k); W.push(k); } };
+  for (let b = 0; b < blocks.length; b++) for (let a = 0; a < K; a++) pushW(b, a);
+  const cnt = new Int32Array(N + 1), mark = new Uint8Array(N);
+  while (W.length) {
+    const k = W.pop(); inW.delete(k);
+    const B = Math.floor(k / K), a = k - B * K;
+    const X = [];
+    for (const t of blocks[B]) for (let idx = invHead[a * N + t]; idx !== -1; idx = invNext[idx]) {
+      const q = (idx / K) | 0;
+      if (!mark[q]) { mark[q] = 1; X.push(q); }
+    }
+    const touched = [];
+    for (const q of X) { const b = blockOf[q]; if (cnt[b] === 0) touched.push(b); cnt[b]++; }
+    for (const b of touched) {
+      if (cnt[b] < blocks[b].length) {
+        const yin = [], yout = [];
+        for (const m of blocks[b]) (mark[m] ? yin : yout).push(m);
+        blocks[b] = yin;
+        const nb = blocks.length; blocks.push(yout);
+        for (const m of yout) blockOf[m] = nb;
+        for (let c = 0; c < K; c++) {
+          if (inW.has(b * K + c)) pushW(nb, c);
+          else pushW(yin.length <= yout.length ? b : nb, c);
+        }
+      }
+      cnt[b] = 0;
+    }
+    for (const q of X) mark[q] = 0;
+  }
+  // renumber: BFS from start, drop dead block
+  const deadB = blockOf[n];
+  const order = new Map(); const reps = []; const bids = [];
+  const sb = blockOf[dfa.start];
+  if (sb === deadB) { // empty language: keep a single non-accepting start state
+    return { n: 1, K, rows: [new Int32Array(K).fill(-1)], start: 0, accEnd: new Uint8Array(1), accMid: new Uint8Array(1), find,
+      members: [Array.from({ length: n }, (_, q) => q)], map: new Int32Array(n).fill(0), nfa: dfa.nfa, empty: true };
+  }
+  order.set(sb, 0); reps.push(blocks[sb][0]); bids.push(sb);
+  for (let qi = 0; qi < reps.length; qi++) {
+    const r = reps[qi];
+    for (let a = 0; a < K; a++) {
+      const tb = blockOf[delta[r * K + a]];
+      if (tb === deadB || order.has(tb)) continue;
+      order.set(tb, reps.length); reps.push(blocks[tb][0]); bids.push(tb);
+    }
+  }
+  const m = reps.length;
+  const rowsM = [], accEnd = new Uint8Array(m), accMid = new Uint8Array(m), members = [];
+  for (let i = 0; i < m; i++) {
+    const r = reps[i];
+    const row = new Int32Array(K);
+    for (let a = 0; a < K; a++) { const tb = blockOf[delta[r * K + a]]; row[a] = tb === deadB ? -1 : order.get(tb); }
+    rowsM.push(row);
+    accEnd[i] = r < n ? dfa.accEnd[r] : 0; accMid[i] = r < n ? dfa.accMid[r] : 0;
+    members.push(blocks[bids[i]].filter(q => q < n));
+  }
+  const map = new Int32Array(n).fill(-1);
+  for (let q = 0; q < n; q++) { const b = blockOf[q]; map[q] = b === deadB ? -1 : order.get(b); }
+  return { n: m, K, rows: rowsM, start: 0, accEnd, accMid, find, members, map, nfa: dfa.nfa };
+}
+
+function runDFA(dfa, s) {
+  const path = [dfa.start];
+  let cur = dfa.start;
+  const atomOf = dfa.nfa.atomOf;
+  for (let i = 0; i < s.length; i++) {
+    cur = cur < 0 ? -1 : dfa.rows[cur][atomOf(s.charCodeAt(i))];
+    path.push(cur);
+  }
+  return path;
+}
+function dfaAccepts(dfa, state, atEnd) { return state >= 0 && (atEnd ? dfa.accEnd[state] : dfa.accMid[state]) === 1; }
+
+/* ---------- Pike VM: leftmost-first match spans (JS-compatible choice) ---------- */
+function pikeSearch(nfa, s, from) {
+  const len = s.length;
+  let clist = [], cvis = new Set(), matched = null;
+  function add(list, vis, st, start, pos) {
+    if (vis.has(st)) return;
+    vis.add(st);
+    if (st === nfa.accept) list.push({ acc: true, start });
+    for (const ei of nfa.states[st].out) {
+      const e = nfa.edges[ei];
+      if (e.kind === 'char') list.push({ e, start });
+      else if (e.kind === 'eps' || e.kind === 'skip') add(list, vis, e.to, start, pos);
+      else if (e.kind === 'bol') { if (pos === 0) add(list, vis, e.to, start, pos); }
+      else if (e.kind === 'eol') { if (pos === len) add(list, vis, e.to, start, pos); }
+    }
+  }
+  for (let i = from; i <= len; i++) {
+    if (!matched) add(clist, cvis, nfa.start, i, i);
+    if (!clist.length) { if (matched) break; continue; }
+    const nlist = [], nvis = new Set();
+    const c = i < len ? s.charCodeAt(i) : -1;
+    for (const t of clist) {
+      if (t.acc) { matched = [t.start, i]; break; }
+      if (c >= 0 && inSet(t.e.set, c)) add(nlist, nvis, t.e.to, t.start, i + 1);
+    }
+    clist = nlist; cvis = nvis;
+    if (matched && !clist.length) break;
+  }
+  return matched;
+}
+function pikeFindAll(nfa, s, max) {
+  max = max || 5000;
+  const out = []; let pos = 0;
+  while (pos <= s.length && out.length < max) {
+    const m = pikeSearch(nfa, s, pos);
+    if (!m) break;
+    out.push(m);
+    pos = m[1] > m[0] ? m[1] : m[1] + 1;
+  }
+  return out;
+}
+
+/* ---------- backtracking matcher (counts steps) ---------- */
+const isWordC = (c) => inSet(SET_W, c);
+function backtrack(parsed, s, mode, cap) {
+  cap = cap || 2e6;
+  const root = parsed.ast, icase = parsed.icase;
+  let steps = 0;
+  let caps = new Array(parsed.ncap + 1).fill(null);
+  const CAP = { cap: true };
+  const len = s.length;
+  function m(n, i, k) {
+    if (++steps > cap) throw CAP;
+    switch (n.type) {
+      case 'empty': return k(i);
+      case 'char': return i < len && inSet(n.set, s.charCodeAt(i)) && k(i + 1);
+      case 'cat': return seq(n.items, 0, i, k);
+      case 'alt': for (const a of n.alts) if (m(a, i, k)) return true; return false;
+      case 'group':
+        if (n.cap) {
+          const idx = n.cap;
+          return m(n.child, i, (j) => { const old = caps[idx]; caps[idx] = [i, j]; if (k(j)) return true; caps[idx] = old; return false; });
+        }
+        return m(n.child, i, k);
+      case 'rep': return rep(n, 0, i, k);
+      case 'bol': return i === 0 && k(i);
+      case 'eol': return i === len && k(i);
+      case 'wordb': {
+        const a = i > 0 && isWordC(s.charCodeAt(i - 1)), b = i < len && isWordC(s.charCodeAt(i));
+        return ((a !== b) !== n.neg) && k(i);
+      }
+      case 'backref': {
+        const c = caps[n.idx];
+        if (!c) return k(i);
+        const L = c[1] - c[0];
+        if (i + L > len) return false;
+        for (let x = 0; x < L; x++) {
+          const p = s.charCodeAt(c[0] + x), q = s.charCodeAt(i + x);
+          if (p !== q && !(icase && canon(p) === canon(q))) return false;
+        }
+        return k(i + L);
+      }
+      case 'look': {
+        const saved = caps.slice();
+        let r = false;
+        if (!n.behind) r = m(n.child, i, () => true);
+        else for (let j = i; j >= 0 && !r; j--) r = m(n.child, j, (e) => e === i);
+        if (n.neg) { caps = saved; return !r && k(i); }
+        if (!r) { caps = saved; return false; }
+        if (k(i)) return true;
+        caps = saved; return false;
+      }
+      case 'recurse': {
+        const target = n.target === 0 ? root : findGroup(root, n.target);
+        return target ? m(target, i, k) : false;
+      }
+    }
+    return false;
+  }
+  function seq(items, idx, i, k) {
+    if (idx === items.length) return k(i);
+    return m(items[idx], i, (j) => seq(items, idx + 1, j, k));
+  }
+  function rep(n, count, i, k) {
+    if (count === 0 && n.child.type === 'char') { // single-char loop: scan forward, then back off one by one
+      const set = n.child.set;
+      const lim = n.max === INF ? len : Math.min(len, i + n.max);
+      let j = i;
+      while (j < lim && inSet(set, s.charCodeAt(j))) { j++; if (++steps > cap) throw CAP; }
+      if (n.greedy) { for (let e = j; e >= i + n.min; e--) { if (++steps > cap) throw CAP; if (k(e)) return true; } }
+      else { for (let e = i + n.min; e <= j; e++) { if (++steps > cap) throw CAP; if (k(e)) return true; } }
+      return false;
+    }
+    const more = () => count < n.max && m(n.child, i, (j) => (j === i && count >= n.min) ? false : rep(n, count + 1, j, k));
+    const stop = () => count >= n.min && k(i);
+    return n.greedy ? (more() || stop()) : (stop() || more());
+  }
+  const res = { steps: 0, capped: false, overflow: false, matches: [], match: false };
+  try {
+    if (mode === 'full') {
+      res.match = m(root, 0, (j) => j === len);
+    } else {
+      let pos = 0;
+      while (pos <= len) {
+        let found = null;
+        for (let st = pos; st <= len && !found; st++) {
+          caps = new Array(parsed.ncap + 1).fill(null);
+          let end = -1;
+          if (m(root, st, (j) => { end = j; return true; })) found = [st, end];
+        }
+        if (!found) break;
+        res.matches.push(found);
+        if (res.matches.length >= 5000) break;
+        pos = found[1] > found[0] ? found[1] : found[1] + 1;
+        if (mode === 'test') break;
+      }
+      res.match = res.matches.length > 0;
+    }
+  } catch (e) {
+    if (e === CAP) res.capped = true;
+    else if (e instanceof RangeError) res.overflow = true;
+    else throw e;
+  }
+  res.steps = steps;
+  return res;
+}
+function findGroup(n, idx) {
+  let f = null;
+  (function walk(x) { if (!x || f) return; if (x.type === 'group' && x.cap === idx) { f = x; return; } (x.alts || x.items || []).forEach(walk); if (x.child) walk(x.child); })(n);
+  return f;
+}
+
+/* ---------- one-shot helpers ---------- */
+function compile(src, flags, opts) {
+  opts = opts || {};
+  const parsed = parse(src, flags);
+  const nfa = buildNFA(parsed, opts.nfaLimit);
+  return { parsed, nfa };
+}
+function engineTest(c, s, mode) {
+  // returns boolean: does the engine (machine, or backtracker for non-regular) accept?
+  if (c.parsed.nonRegular) {
+    const r = backtrack(c.parsed, s, mode === 'full' ? 'full' : 'test', 5e6);
+    return r.capped || r.overflow ? null : r.match;
+  }
+  if (mode === 'full') { const sn = simNFA(c.nfa, s, false); return sn[sn.length - 1].acc; }
+  return pikeSearch(c.nfa, s, 0) !== null;
+}
+
+const RX = { parse, nodeAt, buildNFA, closure, simNFA, buildDFA, minimize, runDFA, dfaAccepts, pikeSearch, pikeFindAll,
+  backtrack, compile, engineTest, setLabel, inSet, neg, norm, SET_DOT, RegexError, TooBig, MAXC };
+if (typeof module !== 'undefined' && module.exports) module.exports = RX;
+else root.RX = RX;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+(function () {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const LIB = JSON.parse($('library').textContent);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const STEP_MS = 260;
+const DRAW_LIMIT = 500;
+const DFA_CAP = 20000;
+const BT_CAP = 2e6;
+const SVGNS = 'http://www.w3.org/2000/svg';
+
+const S = {
+  re: '', flags: '', mode: 'full', view: 'nfa', text: '', pos: 0, playing: false, timer: null,
+  entry: null, comp: null, err: null, nfaTooBig: false, mach: {}, models: {}, layouts: {},
+  snaps: null, pathD: null, pathM: null, finds: [], final: null, bt: null,
+  lessonPending: false, lit: [], litEdges: [], reHL: [], userZoomed: false,
+};
+
+/* ---------------- helpers ---------------- */
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = (n) => n.toLocaleString('en-US');
+function letters(i) { let s = ''; i++; while (i > 0) { const r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); } return s; }
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function minimalSpans(spans) {
+  const u = [];
+  const seen = new Set();
+  for (const s of spans) { if (s[1] <= s[0]) continue; const k = s[0] + ':' + s[1]; if (!seen.has(k)) { seen.add(k); u.push(s); } }
+  return u.filter((a) => !u.some((b) => b !== a && b[0] >= a[0] && b[1] <= a[1] && (b[0] !== a[0] || b[1] !== a[1])));
+}
+const within = (a, H) => a[1] > a[0] && a[0] >= H[0] && a[1] <= H[1];
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 1800); }
+function showChip(s) { return s === '' ? 'ε (empty)' : s.replace(/\t/g, '\\t').replace(/\n/g, '\\n'); }
+
+/* ---------------- library ---------------- */
+function renderLibrary() {
+  const lib = $('lib');
+  lib.innerHTML = '';
+  const cats = [];
+  for (const e of LIB) if (!cats.includes(e.category)) cats.push(e.category);
+  for (const c of cats) {
+    const h = document.createElement('h2'); h.textContent = c; lib.appendChild(h);
+    for (const e of LIB.filter((x) => x.category === c)) {
+      const card = document.createElement('div');
+      card.className = 'card'; card.dataset.id = e.id; card.tabIndex = 0; card.title = e.source;
+      card.innerHTML = `<div class="nm">${esc(e.name)}</div><code class="re">/${esc(e.regex)}/${esc(e.flags)}</code><div class="chips"></div>`;
+      const chips = card.querySelector('.chips');
+      for (const [arr, cls] of [[e.shouldMatch, 'ok'], [e.shouldFail, 'no']]) for (const s of arr) {
+        const b = document.createElement('button');
+        b.className = 'chip ' + cls; b.textContent = showChip(s);
+        b.title = (cls === 'ok' ? 'should match: ' : 'should fail: ') + showChip(s);
+        b.addEventListener('click', (ev) => { ev.stopPropagation(); loadEntry(e, s); });
+        chips.appendChild(b);
+      }
+      card.addEventListener('click', () => loadEntry(e, e.shouldMatch[0] ?? ''));
+      card.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target === card) loadEntry(e, e.shouldMatch[0] ?? ''); });
+      lib.appendChild(card);
+    }
+  }
+}
+function markCard() {
+  document.querySelectorAll('.card').forEach((c) => c.classList.toggle('cur', !!S.entry && c.dataset.id === S.entry.id));
+}
+
+function loadEntry(e, str, opts) {
+  opts = opts || {};
+  stop();
+  S.entry = e;
+  S.re = e.regex; S.flags = e.flags || '';
+  S.mode = e.mode || 'full';
+  S.text = str;
+  $('re').value = S.re; $('ts').value = S.text;
+  S.userZoomed = false;
+  syncFlagMode();
+  recompile();
+  rebuildAll();
+  showLesson(false);
+  markCard();
+  if ($('app').classList.contains('libopen')) $('app').classList.remove('libopen');
+  if (opts.noplay) { setPos(S.text.length, false); return; }
+  S.lessonPending = true;
+  startAutoplay();
+}
+
+/* ---------------- compile ---------------- */
+function recompile() {
+  S.mach = {}; S.models = {}; S.layouts = {};
+  try {
+    const parsed = RX.parse(S.re, S.flags);
+    try { S.comp = { parsed, nfa: RX.buildNFA(parsed, 3000) }; S.nfaTooBig = false; }
+    catch (e) { if (!e.tooBig) throw e; S.comp = { parsed, nfa: null }; S.nfaTooBig = true; }
+    S.err = null;
+  } catch (e) {
+    if (!e.regexError) throw e;
+    S.err = e;
+  }
+  $('reWrap').classList.toggle('bad', !!S.err);
+  $('re').title = S.err ? S.err.msg : '';
+  $('stage').classList.toggle('stale', !!S.err);
+  renderReMirror();
+}
+function machines() {
+  if (!S.comp || !S.comp.nfa) return { tooBig: true };
+  const k = S.mode;
+  if (S.mach[k]) return S.mach[k];
+  const r = {};
+  try { r.dfa = RX.buildDFA(S.comp.nfa, S.mode === 'find', DFA_CAP); r.min = RX.minimize(r.dfa); }
+  catch (e) { if (!e.tooBig) throw e; r.tooBig = true; }
+  return (S.mach[k] = r);
+}
+function machineFor(view) {
+  if (view === 'nfa') return S.comp && S.comp.nfa;
+  const m = machines();
+  return m.tooBig ? null : (view === 'dfa' ? m.dfa : m.min);
+}
+function countOf(view) {
+  if (!S.comp) return null;
+  if (view === 'nfa') return S.comp.nfa ? S.comp.nfa.states.length : '>3k';
+  const m = machines();
+  if (m.tooBig) return '>' + DFA_CAP / 1000 + 'k';
+  return view === 'dfa' ? m.dfa.n : m.min.n;
+}
+
+/* ---------------- model (what gets drawn) ---------------- */
+function getModel(view) {
+  const key = view + ':' + S.mode;
+  if (S.models[key]) return S.models[key];
+  const nfa = S.comp.nfa;
+  const nodes = [], edges = [], ekey = new Map();
+  const addEdge = (from, to, kind, set, label, spans) => {
+    const k = from + '>' + to;
+    let e = ekey.get(k);
+    if (!e) { e = { id: edges.length, from, to, kinds: new Set(), sets: [], labels: [], spans: [] }; ekey.set(k, e); edges.push(e); }
+    e.kinds.add(kind); if (set) e.sets.push(...set); if (label) e.labels.push(label); e.spans.push(...spans);
+    return e;
+  };
+  const model = { view, nodes, edges, ekey };
+  if (view === 'nfa') {
+    model.edgeMap = new Int32Array(nfa.edges.length);
+    for (const st of nfa.states) nodes.push({ id: st.id, label: String(st.id), accept: st.id === nfa.accept, start: st.id === nfa.start, own: [st.span], title: 'NFA state ' + st.id });
+    for (const e of nfa.edges) {
+      let label = null;
+      if (e.kind === 'eps') label = 'ε';
+      else if (e.kind === 'bol') label = '^';
+      else if (e.kind === 'eol') label = '$';
+      else if (e.kind === 'skip') label = e.text.length > 12 ? e.text.slice(0, 11) + '…' : e.text;
+      const kind = e.approx ? 'skip' : e.kind;
+      if (e.approx) label = 'anything';
+      const de = addEdge(e.from, e.to, kind, e.kind === 'char' && !e.approx ? e.set : null, label, [e.span]);
+      model.edgeMap[e.id] = de.id;
+    }
+  } else {
+    const M = machineFor(view);
+    const m = machines();
+    const nfaSetOf = (i) => {
+      if (view === 'dfa') return M.sets[i];
+      const u = new Set();
+      for (const d of M.members[i]) for (const s of m.dfa.sets[d]) u.add(s);
+      return [...u].sort((a, b) => a - b);
+    };
+    model.nfaSets = [];
+    for (let i = 0; i < M.n; i++) {
+      const set = nfaSetOf(i);
+      model.nfaSets.push(set);
+      const own = minimalSpans(set.map((s) => nfa.states[s].span));
+      let title = (view === 'dfa' ? 'DFA state ' : 'Minimized state ') + letters(i) + ' = NFA states {' + (set.length > 24 ? set.slice(0, 24).join(', ') + ', …' : set.join(', ')) + '}';
+      if (view === 'min' && M.members[i].length > 1) title += '\nmerged from DFA states ' + M.members[i].map(letters).join(', ');
+      nodes.push({ id: i, label: letters(i), accept: !!M.accEnd[i], start: i === M.start, own, title });
+    }
+    for (let i = 0; i < M.n; i++) {
+      const groups = new Map();
+      const row = M.rows[i];
+      for (let a = 0; a < M.K; a++) { const t = row[a]; if (t < 0) continue; let g = groups.get(t); if (!g) groups.set(t, g = []); g.push(a); }
+      for (const [t, atoms] of groups) {
+        const aset = new Set(atoms);
+        const set = atoms.map((a) => nfa.atoms[a]);
+        const spans = [];
+        for (const s of model.nfaSets[i]) for (const ei of nfa.states[s].out) {
+          const e = nfa.edges[ei];
+          if (e.kind === 'char' && e.atoms.some((a) => aset.has(a))) spans.push(e.span);
+        }
+        addEdge(i, t, 'char', set, null, spans);
+      }
+    }
+  }
+  for (const e of edges) {
+    const parts = [];
+    if (e.sets.length) parts.push(RX.setLabel(RX.norm(e.sets)));
+    parts.push(...[...new Set(e.labels)]);
+    e.full = parts.join(', ');
+    e.label = e.full.length > 18 ? e.full.slice(0, 17) + '…' : e.full;
+    e.kind = e.kinds.has('char') ? 'char' : e.kinds.has('skip') ? 'skip' : e.kinds.has('eps') && e.kinds.size === 1 ? 'eps' : 'char';
+    e.spans = minimalSpans(e.spans);
+  }
+  return (S.models[key] = model);
+}
+
+/* ---------------- layout ---------------- */
+function labelW(t) { return Math.max(10, [...t].length * 7.2 + 8); }
+function getLayout(model) {
+  const key = model.view + ':' + S.mode;
+  if (S.layouts[key]) return S.layouts[key];
+  let L;
+  if (window.dagre && !window.NO_DAGRE) {
+    try { L = dagreLayout(model); } catch (e) { console.warn('dagre failed, using fallback', e); }
+  }
+  if (!L) L = fallbackLayout(model);
+  bowParallel(model, L);
+  return (S.layouts[key] = L);
+}
+function dagreLayout(model) {
+  const g = new dagre.graphlib.Graph();
+  g.setGraph({ rankdir: 'LR', nodesep: 20, ranksep: 42, edgesep: 12, marginx: 40, marginy: 30 });
+  g.setDefaultEdgeLabel(() => ({}));
+  for (const n of model.nodes) g.setNode(String(n.id), { width: n.accept ? 40 : 32, height: n.accept ? 40 : 32 });
+  for (const e of model.edges) g.setEdge(String(e.from), String(e.to), { width: labelW(e.label), height: 16, labelpos: 'c', minlen: 1 });
+  dagre.layout(g);
+  const pos = {}, epts = {}, lab = {};
+  for (const n of model.nodes) { const d = g.node(String(n.id)); pos[n.id] = { x: d.x, y: d.y }; }
+  for (const e of model.edges) {
+    const d = g.edge(String(e.from), String(e.to));
+    epts[e.id] = d.points.map((p) => ({ x: p.x, y: p.y }));
+    lab[e.id] = { x: d.x, y: d.y };
+  }
+  const gg = g.graph();
+  return { pos, epts, lab, w: gg.width, h: gg.height };
+}
+function fallbackLayout(model) {
+  const start = model.nodes.find((n) => n.start);
+  const rank = {}; const q = [start.id]; rank[start.id] = 0;
+  const adj = {}; for (const e of model.edges) (adj[e.from] = adj[e.from] || []).push(e.to);
+  while (q.length) { const v = q.shift(); for (const w of adj[v] || []) if (rank[w] === undefined) { rank[w] = rank[v] + 1; q.push(w); } }
+  let maxR = 0; for (const n of model.nodes) { if (rank[n.id] === undefined) rank[n.id] = 0; maxR = Math.max(maxR, rank[n.id]); }
+  const cols = {}; const pos = {};
+  for (const n of model.nodes) { const r = rank[n.id]; cols[r] = (cols[r] || 0) + 1; pos[n.id] = { x: 60 + r * 110, y: 50 + (cols[r] - 1) * 70 }; }
+  const epts = {}, lab = {};
+  for (const e of model.edges) {
+    const a = pos[e.from], b = pos[e.to];
+    if (e.from === e.to) { epts[e.id] = [{ x: a.x - 10, y: a.y - 14 }, { x: a.x - 14, y: a.y - 40 }, { x: a.x + 14, y: a.y - 40 }, { x: a.x + 10, y: a.y - 14 }]; lab[e.id] = { x: a.x, y: a.y - 48 }; continue; }
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    const back = b.x <= a.x;
+    const off = back ? 40 : 0;
+    epts[e.id] = [a, { x: mx, y: my + off }, b];
+    lab[e.id] = { x: mx, y: my + off - 10 };
+  }
+  const maxC = Math.max(...Object.values(cols));
+  return { pos, epts, lab, w: 120 + maxR * 110, h: 100 + maxC * 70 };
+}
+function bowParallel(model, L) {
+  for (const e of model.edges) {
+    if (e.from === e.to || !model.ekey.has(e.to + '>' + e.from)) continue;
+    const a = L.pos[e.from], b = L.pos[e.to];
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+    const nx = -dy / d * 9, ny = dx / d * 9;
+    const pts = L.epts[e.id];
+    if (pts.length <= 2) pts.splice(1, 0, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    for (let i = 1; i < pts.length - 1; i++) { pts[i].x += nx; pts[i].y += ny; }
+    L.lab[e.id].x += nx * 1.4; L.lab[e.id].y += ny * 1.4;
+  }
+}
+function clip(c, p, r) { const dx = p.x - c.x, dy = p.y - c.y, d = Math.hypot(dx, dy) || 1; return { x: c.x + dx / d * r, y: c.y + dy / d * r }; }
+function pathD(p) {
+  if (p.length < 3) return `M${p[0].x},${p[0].y}L${p[1].x},${p[1].y}`;
+  let d = `M${p[0].x.toFixed(1)},${p[0].y.toFixed(1)}`;
+  for (let i = 0; i < p.length - 1; i++) {
+    const p0 = p[i - 1] || p[i], p1 = p[i], p2 = p[i + 1], p3 = p[i + 2] || p2;
+    const c1 = { x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6 };
+    const c2 = { x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6 };
+    d += `C${c1.x.toFixed(1)},${c1.y.toFixed(1)} ${c2.x.toFixed(1)},${c2.y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+  }
+  return d;
+}
+
+/* ---------------- graph rendering ---------------- */
+const NODE_R = 15;
+let G = { nodeEls: [], edgeEls: [], model: null, layout: null };
+function renderGraph() {
+  const vp = $('vp');
+  vp.innerHTML = '';
+  G = { nodeEls: [], edgeEls: [], model: null, layout: null };
+  S.lit = []; S.litEdges = [];
+  const tb = $('toobig');
+  updateCounts();
+  if (!S.comp) { tb.hidden = true; return; }
+  const cnt = countOf(S.view);
+  const M = machineFor(S.view);
+  if (!M || (typeof cnt === 'number' && cnt > DRAW_LIMIT)) {
+    tb.hidden = false;
+    const name = S.view === 'nfa' ? 'NFA' : S.view === 'dfa' ? 'DFA' : 'minimized DFA';
+    tb.innerHTML = `<div><div class="big">${typeof cnt === 'number' ? fmt(cnt) : esc(String(cnt))} states</div><p>This ${name} is too big to draw, which is the point.${S.view === 'dfa' ? ' The NFA has only ' + countOf('nfa') + '.' : ''}</p></div>`;
+    return;
+  }
+  tb.hidden = true;
+  const model = getModel(S.view);
+  const L = getLayout(model);
+  G.model = model; G.layout = L;
+  const gE = el('g', {}, vp), gN = el('g', {}, vp);
+  for (const e of model.edges) {
+    const pts = L.epts[e.id].map((p) => ({ x: p.x, y: p.y }));
+    const fromN = model.nodes[e.from], toN = model.nodes[e.to];
+    const a = L.pos[e.from], b = L.pos[e.to];
+    pts[0] = clip(a, pts[1], fromN.accept ? NODE_R + 4 : NODE_R);
+    pts[pts.length - 1] = clip(b, pts[pts.length - 2], (toN.accept ? NODE_R + 4 : NODE_R) + 1);
+    const g = el('g', { class: 'edge ' + e.kind, 'data-e': e.id }, gE);
+    const d = pathD(pts);
+    el('path', { d, class: 'hit' }, g);
+    const mk = e.kind === 'eps' ? 'arE' : e.kind === 'skip' ? 'arS' : 'ar';
+    const p = el('path', { d, 'marker-end': `url(#${mk})` }, g);
+    p.dataset.mk = mk;
+    const lp = L.lab[e.id];
+    const t = el('text', { x: lp.x, y: lp.y }, g); t.textContent = e.label;
+    const ti = el('title', {}, g); ti.textContent = e.full + (e.kind === 'skip' ? '  (the machine cannot check this part)' : '');
+    G.edgeEls[e.id] = g;
+  }
+  for (const n of model.nodes) {
+    const pnt = L.pos[n.id];
+    const g = el('g', { class: 'node', transform: `translate(${pnt.x},${pnt.y})`, 'data-n': n.id }, gN);
+    if (n.accept) el('circle', { r: NODE_R + 4, class: 'ring' }, g);
+    el('circle', { r: NODE_R, class: 'body' }, g);
+    const t = el('text', {}, g); t.textContent = n.label;
+    if (n.label.length > 2) t.setAttribute('font-size', '9');
+    const ti = el('title', {}, g); ti.textContent = n.title + (n.accept ? ' (accepting)' : '') + (n.start ? ' (start)' : '');
+    if (n.start) el('line', { x1: -NODE_R - 26, y1: 0, x2: -NODE_R - 2, y2: 0, class: 'startmark', 'marker-end': 'url(#ar)' }, g);
+    G.nodeEls[n.id] = g;
+  }
+  if (!S.userZoomed) fit();
+}
+
+/* ---------------- pan & zoom ---------------- */
+const Z = { x: 0, y: 0, k: 1 };
+function applyZ() { $('vp').setAttribute('transform', `translate(${Z.x},${Z.y}) scale(${Z.k})`); }
+function fit() {
+  if (!G.layout) return;
+  const svg = $('g'); const W = svg.clientWidth, H = svg.clientHeight;
+  const w = G.layout.w + 40, h = G.layout.h + 20;
+  const top = 54, bottom = 44;
+  Z.k = Math.min((W - 20) / w, (H - top - bottom) / h, 1.35);
+  if (Z.k < 0.3) { // too big to fit readably: stay legible and start at the start state
+    Z.k = 0.3;
+    const sn = G.model.nodes.find((n) => n.start);
+    const sp = G.layout.pos[sn.id];
+    Z.x = 30 - (sp.x - 40) * Z.k;
+    Z.y = top + (H - top - bottom) / 2 - sp.y * Z.k;
+    applyZ();
+    return;
+  }
+  Z.x = (W - G.layout.w * Z.k) / 2;
+  Z.y = top + (H - top - bottom - G.layout.h * Z.k) / 2;
+  applyZ();
+}
+function zoomAt(px, py, f) {
+  const k2 = Math.min(6, Math.max(0.05, Z.k * f));
+  const r = k2 / Z.k;
+  Z.x = px - (px - Z.x) * r; Z.y = py - (py - Z.y) * r; Z.k = k2;
+  S.userZoomed = true; applyZ();
+}
+function setupPanZoom() {
+  const svg = $('g');
+  svg.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const r = svg.getBoundingClientRect();
+    zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016)));
+  }, { passive: false });
+  const ptrs = new Map();
+  let last = null;
+  svg.addEventListener('pointerdown', (e) => {
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptrs.size === 1) svg.classList.add('dragging');
+    last = null;
+  });
+  const end = (e) => { ptrs.delete(e.pointerId); last = null; if (!ptrs.size) svg.classList.remove('dragging'); };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end); svg.addEventListener('pointerleave', end);
+  svg.addEventListener('pointermove', (e) => {
+    if (!ptrs.has(e.pointerId)) return;
+    const prev = ptrs.get(e.pointerId);
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptrs.size === 1) {
+      const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+      if (Math.abs(dx) + Math.abs(dy) > 0) { Z.x += dx; Z.y += dy; S.userZoomed = true; applyZ(); }
+    } else if (ptrs.size === 2) {
+      const [p1, p2] = [...ptrs.values()];
+      const dist = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+      const r = svg.getBoundingClientRect();
+      const mid = { x: (p1.x + p2.x) / 2 - r.left, y: (p1.y + p2.y) / 2 - r.top };
+      if (last) { zoomAt(mid.x, mid.y, dist / last.dist); Z.x += mid.x - last.mid.x; Z.y += mid.y - last.mid.y; applyZ(); }
+      last = { dist, mid };
+    }
+  });
+  $('zIn').onclick = () => { const s = $('g'); zoomAt(s.clientWidth / 2, s.clientHeight / 2, 1.3); };
+  $('zOut').onclick = () => { const s = $('g'); zoomAt(s.clientWidth / 2, s.clientHeight / 2, 1 / 1.3); };
+  $('zFit').onclick = () => { S.userZoomed = false; fit(); };
+  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (!S.userZoomed) fit(); }, 120); });
+}
+
+/* ---------------- run the machine over the text ---------------- */
+function computeRun() {
+  S.snaps = null; S.pathD = null; S.pathM = null; S.finds = []; S.final = null;
+  if (!S.comp || !S.comp.nfa) return;
+  const find = S.mode === 'find';
+  const nfa = S.comp.nfa, parsed = S.comp.parsed;
+  S.snaps = RX.simNFA(nfa, S.text, find);
+  const m = machines();
+  if (!m.tooBig) { S.pathD = RX.runDFA(m.dfa, S.text); S.pathM = RX.runDFA(m.min, S.text); }
+  if (parsed.nonRegular) {
+    const r = RX.backtrack(parsed, S.text, find ? 'all' : 'full', BT_CAP);
+    S.final = r.capped || r.overflow ? null : r.match;
+    S.finds = r.matches;
+    S.finalBy = 'backtracking';
+  } else if (find) {
+    S.finds = RX.pikeFindAll(nfa, S.text);
+    S.final = S.finds.length > 0;
+    S.finalBy = 'machine';
+  } else {
+    S.final = S.snaps[S.snaps.length - 1].acc;
+    S.finalBy = 'machine';
+  }
+  scheduleWork();
+}
+
+function stateAt(p) {
+  const len = S.text.length;
+  if (!S.snaps) return { active: [], taken: [], eps: [], acc: false };
+  if (S.view === 'nfa') {
+    const sn = S.snaps[p];
+    const mp = G.model ? G.model.edgeMap : null;
+    return { active: sn.active, taken: mp ? [...new Set(sn.taken.map((e) => mp[e]))] : [], eps: mp ? [...new Set(sn.eps.map((e) => mp[e]))] : [], acc: sn.acc };
+  }
+  const path = S.view === 'dfa' ? S.pathD : S.pathM;
+  const M = machineFor(S.view);
+  if (!path || !M) return { active: [], taken: [], eps: [], acc: false };
+  const cur = path[p];
+  const taken = [];
+  if (p > 0 && cur >= 0 && path[p - 1] >= 0 && G.model) { const e = G.model.ekey.get(path[p - 1] + '>' + cur); if (e) taken.push(e.id); }
+  return { active: cur >= 0 ? [cur] : [], taken, eps: [], acc: RX.dfaAccepts(M, cur, p === len) };
+}
+
+function setPos(p, animate) {
+  const len = S.text.length;
+  p = Math.max(0, Math.min(len, p));
+  S.pos = p;
+  $('scrub').max = len; $('scrub').value = p;
+  const st = stateAt(p);
+  for (const id of S.lit) { const g = G.nodeEls[id]; if (g) g.classList.remove('on', 'win', 'lose'); }
+  for (const id of S.litEdges) { const g = G.edgeEls[id]; if (g) { g.classList.remove('taken', 'pulse'); const pth = g.querySelectorAll('path')[1]; if (pth) pth.setAttribute('marker-end', `url(#${pth.dataset.mk})`); } }
+  S.lit = st.active.slice(); S.litEdges = [];
+  const atEnd = p === len;
+  for (const id of st.active) {
+    const g = G.nodeEls[id]; if (!g) continue;
+    g.classList.add('on');
+    if (atEnd && S.mode === 'full' && G.model && G.model.nodes[id].accept && S.final) g.classList.add('win');
+  }
+  for (const id of st.taken) {
+    const g = G.edgeEls[id]; if (!g) continue;
+    g.classList.add('taken'); S.litEdges.push(id);
+    const pth = g.querySelectorAll('path')[1]; pth.setAttribute('marker-end', 'url(#arOn)');
+  }
+  if (animate && !reduced) {
+    for (const id of st.eps) {
+      const g = G.edgeEls[id]; if (!g || st.taken.includes(id)) continue;
+      g.classList.remove('pulse'); void g.getBBox(); g.classList.add('pulse'); S.litEdges.push(id);
+    }
+  }
+  renderTextMirror();
+  updateVerdict(st);
+  updateCaption(st);
+  if (atEnd && S.lessonPending) { S.lessonPending = false; setTimeout(() => showLesson(true), reduced ? 0 : 350); }
+}
+
+/* ---------------- playback ---------------- */
+function play() {
+  if (!S.snaps) return;
+  if (S.pos >= S.text.length) setPos(0, false);
+  S.playing = true; $('bPlay').textContent = '❚❚'; $('bPlay').title = 'Pause';
+  clearTimeout(S.timer);
+  S.timer = setTimeout(tick, STEP_MS);
+}
+function tick() {
+  if (!S.playing) return;
+  if (S.pos >= S.text.length) { stop(); return; }
+  setPos(S.pos + 1, true);
+  if (S.pos >= S.text.length) { stop(); return; }
+  S.timer = setTimeout(tick, STEP_MS);
+}
+function stop() { S.playing = false; clearTimeout(S.timer); $('bPlay').textContent = '▶'; $('bPlay').title = 'Play'; }
+function startAutoplay() {
+  if (reduced || !S.snaps) { setPos(S.text.length, false); return; }
+  setPos(0, false);
+  play();
+}
+
+/* ---------------- verdict & captions ---------------- */
+function updateVerdict(st) {
+  const v = $('verdict');
+  v.className = 'verdict';
+  const len = S.text.length;
+  if (S.err || !S.comp || !S.snaps) { v.textContent = '–'; return; }
+  const nonReg = S.comp.parsed.nonRegular;
+  if (S.mode === 'find') {
+    if (S.final === null) { v.textContent = '? gave up'; return; }
+    const k = S.finds.length;
+    v.textContent = k ? `✓ ${k} match${k > 1 ? 'es' : ''}` : '✗ no match';
+    v.classList.add(k ? 'ok' : 'bad');
+    return;
+  }
+  if (S.pos < len) {
+    if (!nonReg && S.snaps[S.pos].active.length === 0) { v.textContent = '✗ stuck'; v.classList.add('bad'); return; }
+    v.textContent = `reading ${S.pos} / ${len}`;
+    return;
+  }
+  if (S.final === null) { v.textContent = '? gave up'; return; }
+  v.textContent = S.final ? '✓ match' : '✗ no match';
+  v.classList.add(S.final ? 'ok' : 'bad');
+}
+function updateCaption(st) {
+  const c = $('caption');
+  $('liveCount').textContent = S.snaps ? S.snaps[S.pos].active.length : 0;
+  if (S.err) { c.innerHTML = 'Fix the <b>highlighted character</b> and the machine updates.'; return; }
+  if (!S.comp || !S.snaps) { c.textContent = ''; return; }
+  const nonReg = S.comp.parsed.nonRegular;
+  const n = st.active.length;
+  const atEnd = S.pos === S.text.length;
+  let s = '';
+  if (S.view === 'nfa') {
+    if (n === 0) s = nonReg ? '<b>Nothing lit.</b> The simplified machine is stuck.' : '<b>Nothing lit:</b> the machine is stuck, so this can never match.';
+    else if (n > 1) s = `<b>${n} states lit at once.</b> That's nondeterminism: the NFA tries every option in parallel.`;
+    else s = '<b>1 state lit.</b>';
+    if (n && st.acc) s += atEnd ? ' An accepting state (double ring) is lit: <b>match</b>.' : ' One of them accepts (double ring).';
+    if (S.mode === 'find' && n) s += ' In find mode the start state lights up again at every character.';
+  } else {
+    const M = machineFor(S.view);
+    if (!M) { c.textContent = ''; return; }
+    if (n === 0) s = '<b>No state lit:</b> the DFA fell into its dead state (not drawn). No match possible.';
+    else {
+      const set = G.model ? G.model.nfaSets[st.active[0]] : null;
+      s = `<b>Exactly one state lit</b>, always: that's a DFA.`;
+      if (set) s += ` State <b>${letters(st.active[0])}</b> stands for NFA states {${set.length > 12 ? set.slice(0, 12).join(', ') + ', …' : set.join(', ')}}.`;
+      if (S.view === 'min') { const m = machines(); s += ` ${fmt(m.dfa.n)} DFA states merged into ${fmt(m.min.n)}.`; }
+      if (st.acc && atEnd) s += ' Accepting: <b>match</b>.';
+    }
+  }
+  if (nonReg) s += ' <b>Red dashed arrows</b> are guesses: the machine can\'t really check those parts.';
+  c.innerHTML = s;
+}
+function updateCounts() {
+  for (const [v, id] of [['nfa', 'cNFA'], ['dfa', 'cDFA'], ['min', 'cMIN']]) {
+    const c = S.comp && !S.err ? countOf(v) : (S.comp ? countOf(v) : '');
+    $(id).textContent = c === null || c === '' ? '' : (typeof c === 'number' ? fmt(c) : c);
+  }
+  if (!$('knob').hidden) {
+    $('knobInfo').textContent = `NFA ${countOf('nfa')} · DFA ${typeof countOf('dfa') === 'number' ? fmt(countOf('dfa')) : countOf('dfa')} states`;
+  }
+}
+
+/* ---------------- notes ---------------- */
+function updateNotes() {
+  const ln = $('limitNote');
+  const p = S.comp && !S.err ? S.comp.parsed : null;
+  if (p && p.nonRegular) {
+    const f = p.features;
+    let h, b;
+    if (f.has('backref')) { h = "This can't be a finite state machine."; b = '<code>\\1</code> must match the same text again. A machine with finitely many states has no memory to store that text.'; }
+    else if (f.has('recurse')) { h = "This can't be a finite state machine."; b = 'Nesting needs a counter that can grow forever (how many brackets are open?). Finitely many states can only count so far.'; }
+    else { h = 'No peeking for a machine.'; b = 'The machine reads each character once, left to right. Lookaround' + (f.has('wordb') ? ' (and <code>\\b</code>)' : '') + ' asks about text it hasn\'t read yet, or already forgot.'; }
+    let small = "The machine below guesses at the red dashed parts, so it accepts too much. ✓ and ✗ come from a backtracking engine instead.";
+    if (!f.has('backref') && !f.has('recurse')) small = 'Fun fact: lookaround alone keeps a language regular, but the machine has to be built by combining machines, not with this recipe. ' + small;
+    ln.innerHTML = `<span class="ic">🧠</span><div><h3>${h}</h3><p>${b}</p><p class="small">${small}</p></div>`;
+    ln.hidden = false;
+  } else ln.hidden = true;
+  $('lazyNote').hidden = !(p && p.features.has('lazy'));
+  $('anchNote').hidden = !(p && S.mode === 'find' && anchors(p));
+  const knobOn = !!(S.entry && S.entry.knob && /\{\d+\}/.test(S.re));
+  $('knob').hidden = !knobOn;
+  if (knobOn) { const m = /\{(\d+)\}/.exec(S.re); $('knobIn').min = S.entry.knob.min; $('knobIn').max = S.entry.knob.max; $('knobIn').value = m[1]; $('knobVal').textContent = m[1]; }
+}
+function anchors(p) {
+  const a = p.ast;
+  if (a.type !== 'cat') return null;
+  const first = a.items[0], last = a.items[a.items.length - 1];
+  return first.type === 'bol' && last.type === 'eol' ? [first.span, last.span] : null;
+}
+function showLesson(on) {
+  const l = $('lesson');
+  if (!on || !S.entry || !(S.re === S.entry.regex || S.entry.knob)) { l.hidden = true; return; }
+  l.innerHTML = `<span class="ic">💡</span><div><p>${esc(S.entry.lesson)}</p><p class="small">${esc(S.entry.source)}</p></div>`;
+  l.hidden = false;
+}
+
+/* ---------------- text mirrors ---------------- */
+function renderReMirror() {
+  const src = S.re, n = src.length;
+  const cls = new Array(n).fill('');
+  if (S.comp && !S.err && S.comp.parsed.src === src) for (const t of S.comp.parsed.tokens) for (let i = t.a; i < t.b && i < n; i++) cls[i] = 't-' + t.k;
+  const hl = new Array(n).fill(false);
+  for (const s of S.reHL) for (let i = s[0]; i < s[1] && i < n; i++) hl[i] = true;
+  const er = new Array(n).fill(false);
+  if (S.err) for (let i = S.err.pos; i < Math.max(S.err.end, S.err.pos + 1) && i < n; i++) er[i] = true;
+  let html = '', i = 0;
+  while (i < n) {
+    let j = i + 1;
+    while (j < n && cls[j] === cls[i] && hl[j] === hl[i] && er[j] === er[i]) j++;
+    const c = [cls[i], hl[i] ? 'h' : '', er[i] ? 'err' : ''].filter(Boolean).join(' ');
+    const txt = esc(src.slice(i, j));
+    html += c ? `<span class="${c}">${txt}</span>` : txt;
+    i = j;
+  }
+  if (S.err && S.err.pos >= n) html += '<span class="err empty"></span>';
+  $('reMirror').innerHTML = html + ' ';
+  $('reMirror').scrollLeft = $('re').scrollLeft;
+}
+function renderTextMirror() {
+  const t = S.text, n = t.length, p = S.pos;
+  const inM = new Array(n).fill(0);
+  if (S.mode === 'find') for (const [a, b] of S.finds) { for (let i = a; i < b; i++) inM[i] = 1; if (a < n && b > a) inM[a] = 2; }
+  let html = '';
+  for (let i = 0; i < n; i++) {
+    const c = [];
+    if (S.mode === 'full') c.push(i < p ? 'done' : 'todo'); else c.push(i < p ? 'done' : 'todo');
+    if (i === p) c.push('cur');
+    if (inM[i]) c.push('m'); if (inM[i] === 2) c.push('mstart');
+    const ch = t[i] === '\n' ? '\n' : esc(t[i]);
+    html += `<span class="${c.join(' ')}">${ch}</span>`;
+  }
+  if (p === n) html += '<span class="curend"></span>';
+  $('tsMirror').innerHTML = html + '\n';
+  syncScroll();
+}
+function syncScroll() { $('tsMirror').scrollLeft = $('ts').scrollLeft; $('tsMirror').scrollTop = $('ts').scrollTop; $('reMirror').scrollLeft = $('re').scrollLeft; }
+function autosize() {
+  const ta = $('ts');
+  ta.style.height = 'auto';
+  ta.style.height = ta.scrollHeight + 2 + 'px';
+}
+
+/* ---------------- hover: regex ↔ machine ---------------- */
+let charW = 0;
+function measureChar() {
+  const s = document.createElement('span');
+  s.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:16px/24px ' + getComputedStyle(document.documentElement).getPropertyValue('--mono');
+  s.textContent = '0'.repeat(50);
+  document.body.appendChild(s); charW = s.getBoundingClientRect().width / 50; s.remove();
+}
+function reIndexAt(clientX) {
+  const inp = $('re'); const r = inp.getBoundingClientRect();
+  if (!charW) measureChar();
+  const x = clientX - r.left - 11 + inp.scrollLeft;
+  const i = Math.floor(x / charW);
+  return i >= 0 && i < S.re.length ? i : -1;
+}
+function hoverRegex(i) {
+  const svg = $('g');
+  if (i < 0 || !S.comp || S.err || !G.model) { clearHover(); return; }
+  const node = RX.nodeAt(S.comp.parsed.ast, i);
+  if (!node) { clearHover(); return; }
+  const H = node.span;
+  S.reHL = [H]; renderReMirror();
+  const nodes = new Set(), edges = new Set();
+  for (const e of G.model.edges) if (e.spans.some((s) => within(s, H))) { edges.add(e.id); nodes.add(e.from); nodes.add(e.to); }
+  for (const n of G.model.nodes) if (n.own.some((s) => within(s, H))) nodes.add(n.id);
+  svg.classList.toggle('hovering', nodes.size + edges.size > 0);
+  G.nodeEls.forEach((g, id) => g && g.classList.toggle('hl', nodes.has(id)));
+  G.edgeEls.forEach((g, id) => g && g.classList.toggle('hl', edges.has(id)));
+}
+function clearHover() {
+  $('g').classList.remove('hovering');
+  G.nodeEls.forEach((g) => g && g.classList.remove('hl'));
+  G.edgeEls.forEach((g) => g && g.classList.remove('hl'));
+  if (S.reHL.length) { S.reHL = []; renderReMirror(); }
+}
+function hoverGraph(target) {
+  if (!G.model || S.err) return;
+  const ng = target.closest('g.node'), eg = target.closest('g.edge');
+  let spans = [];
+  if (ng) spans = G.model.nodes[+ng.dataset.n].own;
+  else if (eg) spans = G.model.edges[+eg.dataset.e].spans;
+  S.reHL = spans; renderReMirror();
+}
+
+/* ---------------- work meter & growth chart ---------------- */
+let workT = null;
+function scheduleWork() { clearTimeout(workT); workT = setTimeout(computeWork, 120); }
+function computeWork() {
+  if (!S.comp || !S.comp.nfa || !S.snaps) return;
+  const mc = S.snaps.work;
+  const r = RX.backtrack(S.comp.parsed, S.text, S.mode === 'full' ? 'full' : 'test', BT_CAP);
+  const scale = Math.log10(BT_CAP + 1);
+  $('mcBar').style.width = (Math.log10(mc + 1) / scale * 100).toFixed(1) + '%';
+  $('btBar').style.width = (Math.min(1, Math.log10(r.steps + 1) / scale) * 100).toFixed(1) + '%';
+  $('mcNum').textContent = fmt(mc);
+  $('btNum').textContent = r.capped ? fmt(BT_CAP) + '+ (gave up)' : r.overflow ? 'too deep (gave up)' : fmt(r.steps);
+  const ratio = r.steps / Math.max(1, mc);
+  let h;
+  if (r.capped) h = `<b>The backtracker gave up</b> after ${fmt(BT_CAP)} steps. The machine needed ${fmt(mc)}.`;
+  else if (ratio > 20) h = `Backtracking did <b>${fmt(Math.round(ratio))}×</b> more work on this text.`;
+  else h = 'About the same amount of work here. The Danger zone in the library shows where that changes.';
+  $('workHint').innerHTML = h + ' <span style="opacity:.7">(log scale)</span>';
+  drawGrowth();
+}
+let growthJob = 0;
+function drawGrowth() {
+  const e = S.entry;
+  const box = $('growth');
+  if (!e || !e.growth || S.re !== e.regex || S.flags !== (e.flags || '') || !S.comp || !S.comp.nfa) { box.hidden = true; return; }
+  box.hidden = false;
+  const gr = e.growth, find = S.mode === 'find';
+  const mk = (n) => (gr.pre || '') + gr.unit.repeat(n * (gr.scale || 1)) + (gr.tail || '');
+  const job = ++growthJob;
+  const data = [];
+  const CAP = 1e6;
+  let n = 1;
+  const step = () => {
+    if (job !== growthJob) return;
+    const t0 = performance.now();
+    while (n <= gr.max && performance.now() - t0 < 25) {
+      const s = mk(n);
+      const r = RX.backtrack(S.comp.parsed, s, find ? 'test' : 'full', CAP);
+      data.push({ n, bt: r.capped || r.overflow ? CAP : r.steps, capped: r.capped || r.overflow, mc: RX.simNFA(S.comp.nfa, s, find).work, s });
+      n++;
+    }
+    plot(data, gr, CAP);
+    if (n <= gr.max) setTimeout(step, 0);
+  };
+  step();
+}
+function plot(data, gr, CAP) {
+  const svg = $('growthSvg'); svg.innerHTML = '';
+  const W = 420, H = 150, l = 44, r = 8, t = 8, b = 22;
+  const maxN = gr.max, maxY = Math.log10(CAP);
+  const X = (n) => l + (n - 1) / Math.max(1, maxN - 1) * (W - l - r);
+  const Y = (v) => H - b - Math.log10(Math.max(1, v)) / maxY * (H - t - b);
+  for (const v of [1, 1e2, 1e4, 1e6]) { el('line', { x1: l, x2: W - r, y1: Y(v), y2: Y(v), class: 'ax' }, svg); const tx = el('text', { x: l - 4, y: Y(v) + 3, 'text-anchor': 'end' }, svg); tx.textContent = v >= 1e6 ? '1M' : v >= 1e3 ? v / 1e3 + 'k' : v; }
+  const tx = el('text', { x: W - r, y: H - 5, 'text-anchor': 'end' }, svg);
+  const unitName = gr.unit === ' ' ? 'spaces' : `'${gr.unit}'s`;
+  tx.textContent = `n = number of ${unitName}${gr.scale ? ' ÷ ' + gr.scale : ''} →`;
+  const line = (key, cls) => el('path', { d: data.map((d, i) => (i ? 'L' : 'M') + X(d.n).toFixed(1) + ',' + Y(d[key]).toFixed(1)).join(''), class: cls }, svg);
+  if (data.length) { line('mc', 'lmc'); line('bt', 'lbt'); }
+  const capIdx = data.findIndex((d) => d.capped);
+  if (capIdx >= 0) { const tt = el('text', { x: X(data[capIdx].n), y: t + 10 }, svg); tt.textContent = 'gave up'; tt.setAttribute('fill', 'var(--bad)'); }
+  // clickable columns
+  for (const d of data) {
+    const rc = el('rect', { x: X(d.n) - 6, y: t, width: 12, height: H - t - b, fill: 'transparent', style: 'cursor:pointer' }, svg);
+    const ti = el('title', {}, rc); ti.textContent = `n=${d.n}: backtracking ${d.capped ? '1,000,000+' : fmt(d.bt)} steps, machine ${fmt(d.mc)}. Click to load.`;
+    rc.addEventListener('click', () => { stop(); S.text = d.s; $('ts').value = d.s; autosize(); computeRun(); setPos(S.text.length, false); });
+  }
+  const unit = gr.unit === ' ' ? 'spaces' : `"${gr.unit}"`;
+  $('growthHint').innerHTML = `<span style="color:var(--bad)">■</span> backtracking &nbsp;<span style="color:var(--accent)">■</span> state machine, as the text grows (more ${unit}). Log scale: a straight rising red line means exponential. Click a column to try that text.`;
+}
+
+/* ---------------- rebuild pipeline ---------------- */
+function rebuildAll() {
+  updateNotes();
+  if (!S.err) { renderGraph(); computeRun(); }
+  updateCounts();
+  renderReMirror();
+  autosize();
+}
+function syncFlagMode() {
+  $('flagI').setAttribute('aria-pressed', S.flags.includes('i'));
+  $('mFull').setAttribute('aria-pressed', S.mode === 'full');
+  $('mFind').setAttribute('aria-pressed', S.mode === 'find');
+  $('tsRow').classList.toggle('find', S.mode === 'find');
+  $('ts').setAttribute('wrap', S.mode === 'find' ? 'soft' : 'off');
+  $('ts').rows = S.mode === 'find' ? 3 : 1;
+  for (const [v, id] of [['nfa', 'vNFA'], ['dfa', 'vDFA'], ['min', 'vMIN']]) $(id).setAttribute('aria-pressed', S.view === v);
+}
+
+/* ---------------- events ---------------- */
+function setupEvents() {
+  const re = $('re'), ts = $('ts');
+  let reT;
+  re.addEventListener('input', () => {
+    stop();
+    S.re = re.value;
+    if (S.entry && S.re !== S.entry.regex && !(S.entry.knob && S.re.replace(/\{\d+\}/, '{n}') === S.entry.regex.replace(/\{\d+\}/, '{n}'))) { S.entry = null; markCard(); showLesson(false); }
+    recompile();
+    clearTimeout(reT);
+    if (S.err) { renderReMirror(); updateCaption({ active: [] }); updateVerdict(); return; }
+    reT = setTimeout(() => { rebuildAll(); setPos(S.text.length, false); }, 60);
+  });
+  re.addEventListener('scroll', syncScroll);
+  re.addEventListener('keyup', syncScroll); re.addEventListener('click', syncScroll);
+  re.addEventListener('mousemove', (e) => hoverRegex(reIndexAt(e.clientX)));
+  re.addEventListener('mouseleave', clearHover);
+
+  ts.addEventListener('keydown', (e) => { if (e.key === 'Enter' && S.mode === 'full') e.preventDefault(); });
+  ts.addEventListener('input', () => {
+    stop();
+    const old = S.text, nw = ts.value;
+    S.text = S.mode === 'full' ? nw.replace(/\n/g, '') : nw;
+    if (S.text !== nw) ts.value = S.text;
+    autosize();
+    if (S.err) return;
+    const wasAtEnd = S.pos === old.length;
+    computeRun();
+    if (wasAtEnd && S.text.length === old.length + 1 && S.text.startsWith(old)) { setPos(old.length, false); setPos(S.text.length, true); }
+    else setPos(S.text.length, false);
+  });
+  ts.addEventListener('scroll', syncScroll);
+  const caretMove = () => { if (!S.playing && document.activeElement === ts && ts.selectionStart === ts.selectionEnd) setPos(ts.selectionStart, false); };
+  ts.addEventListener('click', caretMove);
+  ts.addEventListener('keyup', (e) => { if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End') caretMove(); syncScroll(); });
+
+  $('flagI').onclick = () => { S.flags = S.flags.includes('i') ? S.flags.replace('i', '') : S.flags + 'i'; if (S.entry && S.flags !== (S.entry.flags || '')) { S.entry = null; markCard(); } syncFlagMode(); recompile(); rebuildAll(); setPos(S.text.length, false); };
+  const setMode = (m) => {
+    if (S.mode === m) return;
+    stop();
+    S.mode = m;
+    if (m === 'find' && S.entry) {
+      const chips = [...S.entry.shouldMatch, ...S.entry.shouldFail];
+      if (S.text === '' || chips.includes(S.text)) S.text = chips.filter((x) => x !== '').join('\n');
+    } else if (m === 'full' && S.text.includes('\n')) S.text = S.text.split('\n')[0];
+    $('ts').value = S.text;
+    syncFlagMode(); rebuildAll();
+    startAutoplay();
+  };
+  $('mFull').onclick = () => setMode('full');
+  $('mFind').onclick = () => setMode('find');
+  const setView = (v) => { if (S.view === v) return; S.view = v; syncFlagMode(); S.userZoomed = false; renderGraph(); setPos(S.pos, false); };
+  $('vNFA').onclick = () => setView('nfa'); $('vDFA').onclick = () => setView('dfa'); $('vMIN').onclick = () => setView('min');
+
+  $('bPlay').onclick = () => (S.playing ? stop() : play());
+  $('bStart').onclick = () => { stop(); setPos(0, false); };
+  $('bBack').onclick = () => { stop(); setPos(S.pos - 1, false); };
+  $('bFwd').onclick = () => { stop(); setPos(S.pos + 1, true); };
+  $('scrub').addEventListener('input', () => { stop(); const p = +$('scrub').value; setPos(p, p === S.pos + 1); });
+
+  $('knobIn').addEventListener('input', () => {
+    stop();
+    const n = $('knobIn').value; $('knobVal').textContent = n;
+    S.re = S.re.replace(/\{\d+\}/, '{' + n + '}');
+    $('re').value = S.re;
+    recompile(); rebuildAll(); setPos(S.text.length, false);
+  });
+  $('dropAnch').onclick = () => {
+    const a = anchors(S.comp.parsed); if (!a) return;
+    S.re = S.re.slice(0, a[1][0]) + S.re.slice(a[1][1]);
+    S.re = S.re.slice(0, a[0][0]) + S.re.slice(a[0][1]);
+    $('re').value = S.re; S.entry = null; markCard();
+    recompile(); rebuildAll(); startAutoplay();
+  };
+
+  const svg = $('g');
+  svg.addEventListener('mouseover', (e) => { if (e.target.closest('g.node,g.edge')) hoverGraph(e.target); });
+  svg.addEventListener('mouseout', (e) => { if (e.target.closest('g.node,g.edge') && S.reHL.length) { S.reHL = []; renderReMirror(); } });
+
+  $('libBtn').onclick = () => {
+    const app = $('app');
+    if (matchMedia('(max-width:760px)').matches) app.classList.toggle('libopen');
+    else { app.classList.toggle('nolib'); setTimeout(() => { if (!S.userZoomed) fit(); }, 30); }
+  };
+  $('themeBtn').onclick = () => {
+    const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = t;
+    try { localStorage.setItem('rx-theme', t); } catch (e) { /* storage unavailable */ }
+  };
+  $('helpBtn').onclick = () => { const d = $('explain'); d.open = true; d.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }); };
+  $('shareBtn').onclick = share;
+  document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
+    const e = LIB.find((x) => x.id === b.dataset.go); if (e) { loadEntry(e, e.shouldMatch[0] ?? ''); $('stage').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' }); }
+  }));
+  document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => { setView(b.dataset.act); $('stage').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' }); }));
+}
+
+/* ---------------- share ---------------- */
+function share() {
+  const p = new URLSearchParams();
+  p.set('re', S.re); if (S.flags) p.set('f', S.flags); p.set('t', S.text);
+  if (S.mode !== 'full') p.set('m', S.mode); if (S.view !== 'nfa') p.set('v', S.view);
+  if (S.entry) p.set('id', S.entry.id);
+  const url = location.href.split('#')[0] + '#' + p.toString();
+  history.replaceState(null, '', url);
+  const done = () => toast('Link copied');
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, () => toast('Link is in the address bar'));
+  else toast('Link is in the address bar');
+}
+function fromHash() {
+  if (location.hash.length < 2) return false;
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (!p.has('re')) return false;
+  S.re = p.get('re'); S.flags = p.get('f') || ''; S.text = p.get('t') || '';
+  S.mode = p.get('m') === 'find' ? 'find' : 'full';
+  S.view = ['dfa', 'min'].includes(p.get('v')) ? p.get('v') : 'nfa';
+  const e = LIB.find((x) => x.id === p.get('id'));
+  S.entry = e && (e.regex === S.re || e.knob) ? e : null;
+  return true;
+}
+
+/* ---------------- dev test panel (?debug) ---------------- */
+function debugPanel() {
+  const box = document.createElement('div');
+  box.id = 'debug'; box.className = 'panel';
+  let rows = '', bad = 0, total = 0;
+  for (const e of LIB) {
+    const mode = e.mode || 'full';
+    let c, note = '';
+    try { c = RX.compile(e.regex, e.flags); } catch (err) { rows += `<tr><td>${e.id}</td><td class="bad" colspan="4">compile error</td></tr>`; bad++; continue; }
+    let mis = [];
+    for (const [s, exp] of [...e.shouldMatch.map((s) => [s, true]), ...e.shouldFail.map((s) => [s, false])]) {
+      total++;
+      const eng = RX.engineTest(c, s, mode);
+      let js = null, jsOther = null;
+      if (!e.nojs) {
+        try {
+          js = (mode === 'full' ? new RegExp('^(?:' + e.regex + ')$', e.flags) : new RegExp(e.regex, e.flags)).test(s);
+          jsOther = (mode === 'full' ? new RegExp(e.regex, e.flags) : new RegExp('^(?:' + e.regex + ')$', e.flags)).test(s);
+        } catch (x) { note = 'JS: invalid'; }
+      }
+      const engOther = RX.engineTest(c, s, mode === 'full' ? 'find' : 'full');
+      let dfaOk = true;
+      if (!c.parsed.nonRegular) {
+        try {
+          for (const find of [false, true]) {
+            const d = RX.buildDFA(c.nfa, find, 20000), m = RX.minimize(d);
+            const a = RX.runDFA(d, s), b = RX.runDFA(m, s);
+            const sn = RX.simNFA(c.nfa, s, find);
+            const ref = find ? sn.some((x, i) => x.acc) : sn[sn.length - 1].acc;
+            const da = find ? a.some((st, i) => RX.dfaAccepts(d, st, i === s.length)) : RX.dfaAccepts(d, a[a.length - 1], true);
+            const db = find ? b.some((st, i) => RX.dfaAccepts(m, st, i === s.length)) : RX.dfaAccepts(m, b[b.length - 1], true);
+            if (da !== ref || db !== ref) dfaOk = false;
+          }
+        } catch (x) { if (!x.tooBig) throw x; }
+      }
+      const ok = eng === exp && (js === null || js === exp) && (jsOther === null || jsOther === engOther) && dfaOk;
+      if (!ok) { bad++; mis.push(`${JSON.stringify(s)} exp=${exp} eng=${eng} js=${js} other:${engOther}/${jsOther} dfa=${dfaOk}`); }
+    }
+    rows += `<tr><td>${e.id}</td><td>${mode}</td><td>${c.nfa.states.length}</td><td class="${mis.length ? 'bad' : 'ok'}">${mis.length ? esc(mis.join('; ')) : '✓ all agree'}</td><td>${note || (c.parsed.nonRegular ? 'backtracking' : '')}</td></tr>`;
+  }
+  box.innerHTML = `<b>Engine vs JavaScript RegExp</b> · ${total} strings · <span class="${bad ? 'bad' : 'ok'}">${bad} mismatches</span> <button class="btn" style="float:right;padding:1px 8px" onclick="this.closest('#debug').remove()">×</button>
+  <table><tr><th>entry</th><th>mode</th><th>NFA</th><th>result</th><th></th></tr>${rows}</table>`;
+  document.body.appendChild(box);
+  window.RX_DEBUG = { bad, total };
+}
+
+/* ---------------- init ---------------- */
+function init() {
+  renderLibrary();
+  setupEvents();
+  setupPanZoom();
+  const fromLink = fromHash();
+  if (fromLink) {
+    $('re').value = S.re; $('ts').value = S.text;
+    syncFlagMode(); recompile(); rebuildAll(); markCard();
+    startAutoplay();
+  } else {
+    const first = LIB.find((e) => e.id === 'textbook');
+    loadEntry(first, 'babbabb');
+  }
+  if (/[?&]debug\b/.test(location.search)) setTimeout(debugPanel, 50);
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+
+</script>
+</body>
+</html>
