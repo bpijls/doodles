@@ -1,0 +1,1841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hash Table Explorer</title>
+<meta name="keywords" content="algorithms, hashing, hash table, data structures, education">
+<meta name="description" content="Throw keys into a hash table and watch where they land: hash functions, collisions, probing, resizing and hash flooding.">
+<style>
+:root{
+  --bg:#f4f5f8;--panel:#fff;--ink:#1b2130;--muted:#687083;--line:#e1e4ea;
+  --slot:#eef0f5;--slot-line:#d3d8e2;--accent:#4f46e5;--accent-soft:#e9e8ff;
+  --warn:#d97706;--bad:#dc2626;--good:#059669;
+  --kl:87%;--ks:72%;--kst:40%;--ktext:#18202e;
+  --shadow:0 1px 2px rgba(16,24,40,.05),0 2px 6px rgba(16,24,40,.06);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  color-scheme:light;
+}
+:root[data-theme=dark]{
+  --bg:#0e1117;--panel:#161a22;--ink:#e5e8ef;--muted:#98a1b3;--line:#272d39;
+  --slot:#1d222c;--slot-line:#2f3644;--accent:#8f88ff;--accent-soft:#2a2850;
+  --warn:#f59e0b;--bad:#f87171;--good:#34d399;
+  --kl:30%;--ks:48%;--kst:66%;--ktext:#eef1f6;--shadow:none;color-scheme:dark;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --bg:#0e1117;--panel:#161a22;--ink:#e5e8ef;--muted:#98a1b3;--line:#272d39;
+  --slot:#1d222c;--slot-line:#2f3644;--accent:#8f88ff;--accent-soft:#2a2850;
+  --warn:#f59e0b;--bad:#f87171;--good:#34d399;
+  --kl:30%;--ks:48%;--kst:66%;--ktext:#eef1f6;--shadow:none;color-scheme:dark;
+}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+.nocase{text-transform:none}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+button:hover{border-color:var(--accent)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+:root[data-theme=dark] button.primary{color:#0e1117}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) button.primary{color:#0e1117}}
+button.ghost{border-color:transparent;background:transparent}
+button.mini{padding:3px 9px;font-size:13px}
+select,input[type=text],textarea{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 9px}
+input[type=range]{accent-color:var(--accent);flex:1;min-width:60px}
+input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
+code{font-family:var(--mono);font-size:.92em;background:var(--slot);padding:0 4px;border-radius:4px}
+a{color:var(--accent)}
+
+.top{display:flex;align-items:center;justify-content:space-between;max-width:1280px;margin:0 auto;padding:14px 16px 10px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand h1{font-size:20px;margin:0;letter-spacing:-.01em}
+.logo{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--accent);color:#fff;font:700 18px var(--mono)}
+.top-actions{display:flex;gap:4px}
+
+.layout{display:grid;gap:12px;max-width:1280px;margin:0 auto;padding:0 16px 24px;grid-template-columns:minmax(0,1fr) 330px;align-items:start}
+.maincol{display:flex;flex-direction:column;gap:12px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow);min-width:0}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+@media (max-width:920px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .play{order:1}.tablecard{order:2}.statsbar{order:3}.explain{order:4}
+}
+h3{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+
+.inputrow{display:flex;gap:6px;flex-wrap:wrap}
+.inputrow input{flex:1 1 200px;font-size:16px;padding:9px 11px;font-family:var(--mono)}
+.pipeline{margin-top:10px;min-height:58px}
+.pipe{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-family:var(--mono);font-size:13px}
+.pipe .arr{color:var(--muted)}
+.p-key{font-weight:700;padding:4px 8px;border-radius:6px;border:1.5px solid hsl(var(--h) 60% var(--kst));background:hsl(var(--h) var(--ks) var(--kl))}
+.p-chars{display:flex;gap:2px;flex-wrap:wrap;max-width:100%}
+.p-chars span{min-width:16px;text-align:center;padding:2px 3px;border-radius:4px;background:var(--slot);color:var(--muted);transition:background .15s,color .15s}
+.p-chars span.on{background:var(--accent-soft);color:var(--ink)}
+.p-chars span.cur{background:var(--accent);color:#fff}
+.p-box{display:flex;flex-direction:column;align-items:center;padding:2px 8px;border-radius:6px;background:var(--slot);line-height:1.15}
+.p-box small{font-size:10px;color:var(--muted);font-family:system-ui,sans-serif}
+.p-box b{font-size:14px}
+.p-idx{background:var(--accent-soft)}
+.p-sub{margin-top:5px;font-size:12px;color:var(--muted)}
+.p-sub code{background:none;padding:0}
+.msg{margin-top:6px;min-height:22px;font-size:14px}
+.msg .ok{color:var(--good);font-weight:600}.msg .no{color:var(--bad);font-weight:600}
+
+.statsbar{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:flex-end}
+.stat{display:flex;flex-direction:column;min-width:60px}
+.stat .lab{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+.stat b{font:600 17px var(--mono)}
+.gaugecell{min-width:150px}
+.gauge{position:relative;height:8px;border-radius:5px;background:var(--slot);margin:5px 0 3px;overflow:visible}
+.gfill{height:100%;border-radius:5px;background:var(--good);width:0;transition:width .3s,background .3s}
+.gth{position:absolute;top:-4px;width:2px;height:16px;background:var(--ink);opacity:.55;display:none}
+.sparkcell{flex:1 1 150px}
+#spark{width:100%;height:34px;display:block}
+.leg{text-transform:none;letter-spacing:0}
+.leg i{display:inline-block;width:10px;height:6px;margin:0 3px 1px 6px;vertical-align:middle}
+.leg .lb{background:var(--accent);opacity:.5}.leg .ll{height:2px;background:var(--warn)}
+
+.tablecard{position:relative}
+.view{position:relative;min-height:120px}
+#svg{display:block;width:100%;overflow:visible}
+#dense{display:block;width:100%}
+.cell{fill:var(--slot);stroke:var(--slot-line);stroke-width:1}
+.cell.hl-trail{stroke:var(--accent);stroke-width:2}
+.cell.hl-cur{stroke:var(--accent);stroke-width:3;fill:var(--accent-soft)}
+.cell.bad{stroke:var(--bad);stroke-width:3}
+.idx{font:10px var(--mono);fill:var(--muted)}
+.runlab{font:600 10px system-ui,sans-serif}
+.link{stroke:var(--muted);stroke-width:1.3;fill:none;opacity:.7}
+.more rect{fill:var(--slot);stroke:var(--muted);stroke-dasharray:3 2}
+.more text{font:600 12px var(--mono);fill:var(--ink)}
+.more.hl-cur rect,.more.hl-trail rect{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:none}
+.ghost{font-size:15px}
+.ghosttxt{font:11px var(--mono);fill:var(--muted);text-decoration:line-through}
+.tlabel{font:700 12px system-ui,sans-serif;fill:var(--muted)}
+.kel{cursor:pointer;transition:transform .55s cubic-bezier(.3,.75,.2,1),opacity .35s}
+.kel .kbg{fill:hsl(var(--h) var(--ks) var(--kl));stroke:hsl(var(--h) 60% var(--kst));stroke-width:1.3}
+.kel text{font:600 12px var(--mono);fill:var(--ktext);pointer-events:none}
+.kel .kcnt{font-size:10px;fill:var(--muted)}
+.kel.hl-cur .kbg{stroke:var(--accent);stroke-width:3.5}
+.kel.hl-trail .kbg{stroke:var(--accent);stroke-width:2}
+.kel.found .kbg{stroke:var(--good);stroke-width:3.5}
+.kel.lost .kbg{stroke:var(--bad);stroke-dasharray:4 3;stroke-width:2}
+.kel.floating{opacity:.95}
+.kel.leaving{opacity:0}
+.pulse{animation:pulse 1s ease-in-out 4}
+.cell.pulse,.kel.pulse .kbg{stroke:var(--warn);stroke-width:3.5}
+@keyframes pulse{50%{opacity:.35}}
+.tip{position:absolute;z-index:5;pointer-events:none;background:var(--ink);color:var(--panel);font:12px/1.35 var(--mono);padding:6px 8px;border-radius:6px;max-width:320px;white-space:pre-wrap}
+
+.histhead{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-top:10px}
+.legend .sw{display:inline-block;width:12px;height:8px;margin:0 3px 0 8px;vertical-align:middle}
+.sw.bar{background:var(--accent);opacity:.6}.sw.ideal{height:0;border-top:2px dashed var(--warn)}
+#hist{display:block;width:100%;height:80px}
+
+.cards{position:relative}
+.tcard{display:flex;gap:10px;align-items:flex-start;background:var(--accent-soft);border:1px solid var(--accent);border-radius:10px;padding:9px 11px;margin-bottom:10px;font-size:14px;animation:cardin .35s ease-out}
+.tcard .ico{font-size:18px;line-height:1.2}
+.tcard .body{flex:1}
+.tcard .acts{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.tcard .x{border:none;background:none;padding:0 4px;font-size:18px;line-height:1;color:var(--muted)}
+@keyframes cardin{from{opacity:0;transform:translateY(-6px)}}
+
+.explain summary,.perf summary,.custom summary{cursor:pointer;font-weight:600}
+.explain ol{margin:8px 0 0;padding-left:20px;font-size:14px}
+.explain li{margin-bottom:6px}
+.lv{color:var(--accent)}
+.row{display:flex;align-items:center;gap:8px;margin:7px 0;font-size:14px}
+.row>span:first-child{min-width:96px;color:var(--muted)}
+.row select{flex:1;min-width:0}
+.row.btns{flex-wrap:wrap}
+.row.chk{justify-content:space-between}
+.num{font:600 13px var(--mono);min-width:34px;text-align:right}
+.formula{font:12px var(--mono);color:var(--muted);margin:-2px 0 6px 104px}
+.tag{font-size:12px;color:var(--muted)}
+.data select{width:100%}
+.lesson{font-size:13px;color:var(--muted);margin:6px 0}
+.prog{height:4px;background:var(--slot);border-radius:3px;overflow:hidden}
+#dsProg{height:100%;width:0;background:var(--accent)}
+.custom{margin-top:10px;font-size:14px}
+.custom textarea{width:100%;margin:6px 0;font-family:var(--mono);font-size:13px}
+.radios{gap:14px;font-size:13px}
+#perf{width:100%;height:210px;display:block}
+.small{font-size:12px;color:var(--muted);margin:6px 0 0}
+.debug pre{font:11px/1.4 var(--mono);white-space:pre-wrap;max-height:320px;overflow:auto;margin:8px 0 0}
+.foot{text-align:center;color:var(--muted);font-size:12px;padding:0 16px 24px}
+
+@media (max-width:520px){
+  .formula{margin-left:0}
+  .row>span:first-child{min-width:80px}
+  .stat b{font-size:15px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important}
+}
+
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true">#</span><h1>Hash Table Explorer</h1></div>
+  <div class="top-actions">
+    <button id="shareBtn" class="ghost" title="Copy a link to this exact table">Copy link</button>
+    <button id="themeBtn" class="ghost" title="Theme: auto / light / dark" aria-label="Toggle theme"></button>
+  </div>
+</header>
+
+<main class="layout">
+  <div class="maincol">
+  <section class="card play" aria-label="Insert, look up, delete">
+    <div class="inputrow">
+      <input id="keyIn" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type a word and press Enter" aria-label="Key">
+      <button id="insBtn" class="primary" title="Insert (Enter)">Insert</button>
+      <button id="lookBtn" title="Look up: watch every slot it checks">Look up</button>
+      <button id="delBtn" title="Delete this key">Delete</button>
+    </div>
+    <div id="pipeline" class="pipeline" aria-live="off"></div>
+    <div id="msg" class="msg" aria-live="polite"></div>
+  </section>
+
+  <section class="card statsbar" aria-label="Live statistics">
+    <div class="stat"><span class="lab">keys</span><b id="st-n">0</b></div>
+    <div class="stat"><span class="lab">size m</span><b id="st-m">0</b></div>
+    <div class="stat gaugecell" title="Load factor α = keys ÷ slots"><span class="lab">load factor <span class="nocase">α</span></span>
+      <div class="gauge"><div class="gfill" id="g-fill"></div><div class="gth" id="g-th"></div></div><b id="st-a">0</b></div>
+    <div class="stat"><span class="lab" id="st-long-lab">longest chain</span><b id="st-long">0</b></div>
+    <div class="stat" title="Average number of places looked at: for a key that is there (hit) and one that isn't (miss)"><span class="lab">avg probes hit / miss</span><b id="st-avg">–</b></div>
+    <div class="stat" id="st-tomb-wrap"><span class="lab">tombstones</span><b id="st-tomb">0</b></div>
+    <div class="stat" title="How many keys it took before two wanted the same spot"><span class="lab">1st collision</span><b id="st-bday">–</b></div>
+    <div class="stat sparkcell" title="Bars: work done per insert (probes, plus every key moved by a resize). Line: running average."><span class="lab">insert cost <span class="leg"><i class="lb"></i>each <i class="ll"></i>average</span></span><canvas id="spark" height="34"></canvas></div>
+  </section>
+
+  <section class="card tablecard" aria-label="The hash table">
+    <div id="cards" class="cards"></div>
+    <div id="view" class="view">
+      <svg id="svg" role="img" aria-label="Hash table slots"><g id="gSlots"></g><g id="gKeys"></g></svg>
+      <canvas id="dense" hidden></canvas>
+      <div id="tip" class="tip" hidden></div>
+    </div>
+    <div class="histhead"><span>keys per bucket</span><span class="legend"><i class="sw bar"></i>count <i class="sw ideal"></i>even spread</span></div>
+    <canvas id="hist" height="80" aria-label="Histogram of keys per bucket"></canvas>
+  </section>
+
+  <details class="card explain" id="explain">
+    <summary>What's going on?</summary>
+    <ol>
+      <li><b>Key → number → slot.</b> The hash function turns text into a big number (watch the pipeline under the input box), and <code>mod m</code> folds it onto one of the <span class="lv" data-lv="m"></span> slots. Same key, same slot, every time, so a lookup jumps straight there. <span class="lv" data-lv="last"></span></li>
+      <li><b>Collisions are unavoidable.</b> With m = <span class="lv" data-lv="m"></span> you'd expect the first clash around key <span class="lv" data-lv="bdayExp"></span>, far sooner than intuition says: the <a href="https://en.wikipedia.org/wiki/Birthday_problem" target="_blank" rel="noopener">birthday paradox</a>. <span class="lv" data-lv="bday"></span></li>
+      <li><b>Chains vs probing.</b> Chaining hangs a list off each bucket. Open addressing puts every key in the array itself and tries other slots: the next one (linear), growing jumps (quadratic), or a key-specific step (double hashing). <span class="lv" data-lv="longest"></span></li>
+      <li><b>Why tables grow.</b> Speed depends on the load factor α (the gauge). Past the threshold the table doubles and every key moves: one expensive insert (the spike in the sparkline). Because the size doubles, those spikes get rarer as fast as they get bigger, so the average stays flat: amortized O(1). <span class="lv" data-lv="alpha"></span></li>
+      <li><b>Where you meet this.</b> Python <code>dict</code> and <code>set</code>, JavaScript <code>Map</code>, <code>Set</code> and objects, Java <code>HashMap</code>, database hash indexes, caches like memcached, compilers' symbol tables.</li>
+    </ol>
+  </details>
+  </div>
+
+  <aside class="side">
+    <div class="card knobs">
+      <h3>Knobs</h3>
+      <label class="row"><span>Hash function</span><select id="hashSel" title="From terrible (top) to good (bottom)"></select></label>
+      <div class="formula" id="hashFormula"></div>
+      <div class="row" id="seedRow" hidden><span>Seed</span><input type="range" id="seed" min="0" max="999" aria-label="Seed"><b id="seedVal" class="num"></b><button id="seedDice" class="mini" title="Pick a new secret seed">🎲</button></div>
+      <div class="row"><span>Table size m</span><input type="range" id="mSlider" min="2" max="128" aria-label="Table size"><b id="mVal" class="num"></b></div>
+      <div class="row btns"><button id="mPrime" class="mini" title="Snap m to the nearest prime">prime</button><button id="mPow2" class="mini" title="Snap m to the nearest power of 2">power of 2</button><span id="mTag" class="tag"></span></div>
+      <label class="row"><span>Collisions</span><select id="stratSel"></select></label>
+      <div class="row chk" id="tombRow"><label><input type="checkbox" id="tombChk"> deletes leave a tombstone 👻</label><button id="cleanBtn" class="mini" title="Rebuild the table without tombstones">clean up</button></div>
+      <div class="row chk"><label title="Grow the table (about 2×) when the load factor passes the threshold"><input type="checkbox" id="autoChk"> auto-resize when α &gt; <b id="thVal" class="num"></b></label></div>
+      <input type="range" id="thSlider" min="0.3" max="1" step="0.05" aria-label="Resize threshold">
+    </div>
+
+    <div class="card data">
+      <h3>Datasets</h3>
+      <select id="dsSel" aria-label="Dataset"></select>
+      <p class="lesson" id="dsLesson"></p>
+      <div class="row btns">
+        <button id="playBtn" class="primary" title="Stream the keys in">▶ Play</button>
+        <button id="stepBtn" title="Insert the next key">+1</button>
+        <button id="allBtn" title="Insert all remaining keys at once">All</button>
+        <button id="clearBtn" title="Empty the table">Clear</button>
+      </div>
+      <div class="row"><span>Speed</span><input type="range" id="speed" min="0" max="10" value="4" aria-label="Speed"><b id="speedVal" class="num"></b></div>
+      <div class="prog"><div id="dsProg"></div></div>
+      <details class="custom"><summary>Paste your own keys</summary>
+        <textarea id="customTa" rows="5" placeholder="one key per line"></textarea>
+        <button id="customBtn" class="mini">Use these keys</button>
+      </details>
+    </div>
+
+    <details class="card perf" id="perfCard">
+      <summary>Performance: probes vs load factor</summary>
+      <div class="row radios"><label><input type="radio" name="pm" value="U" checked> lookup misses</label><label><input type="radio" name="pm" value="S"> lookup hits</label></div>
+      <canvas id="perf" height="210"></canvas>
+      <p class="small">Lines: theory. Dots: measured from your table as it fills. Try <i>1000 made-up words</i>.</p>
+    </details>
+
+    <div class="card debug" id="debug" hidden>
+      <h3>Debug</h3>
+      <button id="fuzzBtn" class="mini">Run self-tests</button>
+      <pre id="debugOut"></pre>
+    </div>
+  </aside>
+</main>
+<footer class="foot">doodles.feib.nl · keys keep their colour through every rehash, so you can follow them</footer>
+
+<script type="application/json" id="datasets">
+[
+{"id":"fruits","name":"8 fruits","category":"Warm-ups","keys":["apple","banana","cherry","grape","kiwi","mango","peach","pear"],"suggest":{"hash":"djb2","m":11,"strategy":"chain"},"lesson":"Eight keys, eleven buckets: count how many end up sharing."},
+{"id":"short","name":"10 short words","category":"Warm-ups","keys":["cat","dog","sun","map","hat","pen","cup","box","key","owl"],"suggest":{"hash":"fnv1a","m":13,"strategy":"linear"},"lesson":"When a slot is taken, linear probing just tries the next one."},
+{"id":"gemeenten","name":"Dutch municipalities","category":"Real world","keys":["Aa en Hunze","Aalsmeer","Aalten","Achtkarspelen","Alblasserdam","Albrandswaard","Alkmaar","Almelo","Almere","Alphen aan den Rijn","Alphen-Chaam","Altena","Ameland","Amersfoort","Amstelveen","Amsterdam","Apeldoorn","Arnhem","Assen","Asten","Baarle-Nassau","Baarn","Barendrecht","Barneveld","Beek","Beekdaelen","Beesel","Berg en Dal","Bergeijk","Bergen (L)","Bergen (NH)","Bergen op Zoom","Berkelland","Bernheze","Best","Beuningen","Beverwijk","Bladel","Blaricum","Bloemendaal","Bodegraven-Reeuwijk","Boekel","Borger-Odoorn","Borne","Borsele","Boxtel","Breda","Bronckhorst","Brummen","Brunssum","Bunnik","Bunschoten","Buren","Capelle aan den IJssel","Castricum","Coevorden","Cranendonck","Culemborg","Dalfsen","Dantumadiel","De Bilt","De Fryske Marren","De Ronde Venen","De Wolden","Delft","Den Haag","Den Helder","Deurne","Deventer","Diemen","Dijk en Waard","Dinkelland","Doesburg","Doetinchem","Dongen","Dordrecht","Drechterland","Drimmelen","Dronten","Druten","Duiven","Echt-Susteren","Edam-Volendam","Ede","Eemnes","Eemsdelta","Eersel","Eijsden-Margraten","Eindhoven","Elburg","Emmen","Enkhuizen","Enschede","Epe","Ermelo","Etten-Leur","Geertruidenberg","Geldrop-Mierlo","Gemert-Bakel","Gennep","Gilze en Rijen","Goeree-Overflakkee","Goes","Goirle","Gooise Meren","Gorinchem","Gouda","Groningen","Gulpen-Wittem","Haaksbergen","Haarlem","Haarlemmermeer","Halderberge","Hardenberg","Harderwijk","Hardinxveld-Giessendam","Harlingen","Hattem","Heemskerk","Heemstede","Heerde","Heerenveen","Heerlen","Heeze-Leende","Heiloo","Hellendoorn","Helmond","Hendrik-Ido-Ambacht","Hengelo","'s-Hertogenbosch","Het Hogeland","Heumen","Heusden","Hillegom","Hilvarenbeek","Hilversum","Hoeksche Waard","Hof van Twente","Hollands Kroon","Hoogeveen","Hoorn","Horst aan de Maas","Houten","Huizen","Hulst","IJsselstein","Kaag en Braassem","Kampen","Kapelle","Katwijk","Kerkrade","Koggenland","Krimpen aan den IJssel","Krimpenerwaard","Laarbeek","Land van Cuijk","Landgraaf","Landsmeer","Lansingerland","Laren","Leeuwarden","Leiden","Leiderdorp","Leidschendam-Voorburg","Lelystad","Leudal","Leusden","Lingewaard","Lisse","Lochem","Loon op Zand","Lopik","Losser","Maasdriel","Maasgouw","Maashorst","Maassluis","Maastricht","Medemblik","Meerssen","Meierijstad","Meppel","Middelburg","Midden-Delfland","Midden-Drenthe","Midden-Groningen","Moerdijk","Molenlanden","Montferland","Montfoort","Mook en Middelaar","Neder-Betuwe","Nederweert","Nieuwegein","Nieuwkoop","Nijkerk","Nijmegen","Nissewaard","Noardeast-Fryslân","Noord-Beveland","Noordenveld","Noordoostpolder","Noordwijk","Nuenen","Nunspeet","Oegstgeest","Oirschot","Oisterwijk","Oldambt","Oldebroek","Oldenzaal","Olst-Wijhe","Ommen","Oost Gelre","Oosterhout","Ooststellingwerf","Oostzaan","Opmeer","Opsterland","Oss","Oude IJsselstreek","Ouder-Amstel","Oudewater","Overbetuwe","Papendrecht","Peel en Maas","Pekela","Pijnacker-Nootdorp","Purmerend","Putten","Raalte","Reimerswaal","Renkum","Renswoude","Reusel-De Mierden","Rheden","Rhenen","Ridderkerk","Rijssen-Holten","Rijswijk","Roerdalen","Roermond","Roosendaal","Rotterdam","Rozendaal","Rucphen","Schagen","Scherpenzeel","Schiedam","Schiermonnikoog","Schouwen-Duiveland","Simpelveld","Sint-Michielsgestel","Sittard-Geleen","Sliedrecht","Sluis","Smallingerland","Soest","Someren","Son en Breugel","Stadskanaal","Staphorst","Stede Broec","Steenbergen","Steenwijkerland","Stein","Stichtse Vecht","Súdwest-Fryslân","Terneuzen","Terschelling","Texel","Teylingen","Tholen","Tiel","Tilburg","Tubbergen","Twenterand","Tynaarlo","Tytsjerksteradiel","Uitgeest","Uithoorn","Urk","Utrecht","Utrechtse Heuvelrug","Vaals","Valkenburg aan de Geul","Valkenswaard","Veendam","Veenendaal","Veere","Veldhoven","Velsen","Venlo","Venray","Vijfheerenlanden","Vlaardingen","Vlieland","Vlissingen","Voerendaal","Voorne aan Zee","Voorschoten","Voorst","Vught","Waadhoeke","Waalre","Waalwijk","Waddinxveen","Wageningen","Wassenaar","Waterland","Weert","West Betuwe","West Maas en Waal","Westerkwartier","Westerveld","Westervoort","Westerwolde","Westland","Weststellingwerf","Wierden","Wijchen","Wijdemeren","Wijk bij Duurstede","Winterswijk","Woensdrecht","Woerden","Wormerland","Woudenberg","Zaanstad","Zaltbommel","Zandvoort","Zeewolde","Zeist","Zevenaar","Zoetermeer","Zoeterwoude","Zuidplas","Zundert","Zutphen","Zwartewaterland","Zwijndrecht","Zwolle"],"suggest":{"hash":"first","m":31,"strategy":"chain"},"lesson":"Lots of Dutch places start with B, H, S or W. Hash on the first letter and they pile up."},
+{"id":"names","name":"Common Dutch first names","category":"Real world","keys":["Daan","Sem","Lucas","Levi","Finn","Milan","Noah","Liam","Luuk","Bram","Jesse","Thijs","Sven","Ruben","Tim","Lars","Thomas","Jens","Gijs","Stijn","Niels","Joep","Teun","Mees","Siem","Jan","Pieter","Kees","Henk","Willem","Johan","Erik","Dirk","Bas","Ruud","Sander","Joost","Maarten","Wouter","Jeroen","Emma","Julia","Tess","Sophie","Zoë","Mila","Sara","Anna","Eva","Lotte","Fleur","Saar","Noor","Lieke","Isa","Femke","Roos","Sanne","Anouk","Lisa","Iris","Floor","Maud","Esmee","Fenna","Nina","Lynn","Yara","Evi","Liv","Marieke","Ingrid","Annelies","Wilma","Ria","Joke","Truus","Geertje","Hanneke","Ilse"],"suggest":{"hash":"length","m":31,"strategy":"chain"},"lesson":"Most names are 3 to 6 letters long, so the length hash only ever uses a handful of buckets."},
+{"id":"alice","name":"Words from Alice in Wonderland","category":"Real world","text":"Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, and what is the use of a book, thought Alice, without pictures or conversations? So she was considering in her own mind (as well as she could, for the hot day made her feel very sleepy and stupid), whether the pleasure of making a daisy-chain would be worth the trouble of getting up and picking the daisies, when suddenly a White Rabbit with pink eyes ran close by her.","keys":[],"suggest":{"hash":"djb2","m":61,"strategy":"chain"},"lesson":"Repeated words don't add a key, they bump its count: that's how you count words."},
+{"id":"users","name":"Usernames user1, user2, …","category":"Real world","generator":"usernames","keys":[],"suggest":{"hash":"sum","m":257,"strategy":"linear"},"lesson":"Sequential keys are near-identical strings. The sum hash gives them neighbouring slots, and linear probing turns that into one huge run."},
+{"id":"files","name":"File names IMG_0001.jpg …","category":"Real world","generator":"files","keys":[],"suggest":{"hash":"poly32","m":64,"strategy":"chain"},"lesson":"With h×32 and m = 64 only the last two characters matter, and every name ends in \"pg\". Now try a prime m."},
+{"id":"hex","name":"Hex colours","category":"Real world","generator":"hex","keys":[],"suggest":{"hash":"fnv1a","m":64,"strategy":"linear","autoResize":true},"lesson":"Random-looking keys spread well with any decent hash."},
+{"id":"uuid","name":"UUIDs","category":"Real world","generator":"uuid","keys":[],"suggest":{"hash":"djb2","m":61,"strategy":"double","autoResize":true},"lesson":"Long random keys: double hashing keeps probe runs short."},
+{"id":"random1000","name":"1000 made-up words","category":"Real world","generator":"random1000","keys":[],"suggest":{"hash":"fnv1a","m":1031,"strategy":"linear"},"lesson":"Fill it to α ≈ 0.97 with no resizing and watch probe counts explode near the end."},
+{"id":"anagrams","name":"Anagram sets","category":"Tricky","keys":["listen","silent","enlist","tinsel","inlets","stop","pots","tops","spot","post","opts","evil","vile","veil","live","earth","heart","hater","angel","glean","angle","rats","star","arts","tars","study","dusty","night","thing","below","elbow","bowel"],"suggest":{"hash":"sum","m":31,"strategy":"chain"},"lesson":"Same letters, same sum: every anagram set collides under the sum-of-codes hash."},
+{"id":"samelen","name":"Five-letter words","category":"Tricky","keys":["apple","bread","chair","dance","eagle","flame","grape","house","input","joker","knife","lemon","mango","night","ocean","piano","queen","river","stone","tiger","ultra","vivid","whale","xenon","yacht","zebra"],"suggest":{"hash":"length","m":13,"strategy":"chain"},"lesson":"All of these have five letters. Guess where the length hash puts them."},
+{"id":"adversarial","name":"Adversarial keys vs djb2","category":"Danger zone","generator":"djb2-collisions","keys":[],"suggest":{"hash":"djb2","m":31,"strategy":"chain","autoResize":false},"lesson":"243 keys crafted to share one djb2 hash. Then switch to the seeded hash."}
+]
+
+</script>
+<script>
+/* ===================== ENGINE (pure logic, no DOM) =====================
+   Everything a hash table needs: hash functions, five collision strategies,
+   resizing and statistics. Kept DOM-free so it can be fuzz-tested. */
+
+const TOMB = Object.freeze({ tomb: true });
+
+function fmix32(h) {
+  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16; return h >>> 0;
+}
+
+/* Each hash is a fold over the character codes: init -> step per char -> optional fin.
+   That shape lets the page animate the running total. */
+const HASHES = {
+  first:  { label: 'First letter only',      formula: 'h = code of the first character',
+            init: () => 0, step: (h, c, i) => (i === 0 ? c : h) },
+  length: { label: 'String length',          formula: 'h = number of characters',
+            init: () => 0, step: h => h + 1 },
+  sum:    { label: 'Sum of character codes', formula: 'h = h + code',
+            init: () => 0, step: (h, c) => h + c },
+  poly32: { label: 'Shift-add (×32)',        formula: 'h = h × 32 + code',
+            init: () => 0, step: (h, c) => (Math.imul(h, 32) + c) >>> 0 },
+  djb2:   { label: 'djb2 (×33)',             formula: 'h = h × 33 + code   (start 5381)',
+            init: () => 5381, step: (h, c) => (Math.imul(h, 33) + c) >>> 0 },
+  fnv1a:  { label: 'FNV-1a',                 formula: 'h = (h xor code) × 16777619',
+            init: () => 2166136261, step: (h, c) => Math.imul(h ^ c, 16777619) >>> 0 },
+  seeded: { label: 'Random seeded (keyed)',  formula: 'h = mix(h xor code), starting from a secret seed',
+            init: seed => fmix32((Math.imul(seed | 0, 0x9E3779B1) ^ 0x5bd1e995) >>> 0),
+            step: (h, c) => { h = Math.imul(h ^ c, 0x5bd1e995); return (h ^ (h >>> 15)) >>> 0; },
+            fin: (h, len) => fmix32((h ^ len) >>> 0) },
+};
+const HASH_ORDER = ['first', 'length', 'sum', 'poly32', 'djb2', 'fnv1a', 'seeded'];
+
+function hashKey(name, s, seed) {
+  const H = HASHES[name];
+  let h = H.init(seed);
+  for (let i = 0; i < s.length; i++) h = H.step(h, s.charCodeAt(i), i);
+  return (H.fin ? H.fin(h, s.length) : h) >>> 0;
+}
+function hashTrace(name, s, seed) {
+  const H = HASHES[name];
+  let h = H.init(seed);
+  const steps = [];
+  for (let i = 0; i < s.length; i++) { h = H.step(h, s.charCodeAt(i), i); steps.push(h >>> 0); }
+  const final = (H.fin ? H.fin(h, s.length) : h) >>> 0;
+  return { start: H.init(seed) >>> 0, steps, final, hasFin: !!H.fin };
+}
+/* Independent second hash: used for the double-hashing step and cuckoo's 2nd table. */
+function hash2(s) {
+  let h = 0x27d4eb2d;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) + 0x3c6ef372;
+  return fmix32((h ^ s.length) >>> 0);
+}
+/* Colour hue for a key: fixed per key, so you can follow it through a rehash. */
+function keyHue(s) { return hash2(s + '\u0001') % 360; }
+
+function gcd(a, b) { while (b) { [a, b] = [b, a % b]; } return a; }
+function isPrime(n) { if (n < 2) return false; if (n % 2 === 0) return n === 2; for (let d = 3; d * d <= n; d += 2) if (n % d === 0) return false; return true; }
+function nextPrime(n) { while (!isPrime(n)) n++; return n; }
+function prevPrime(n) { while (n > 2 && !isPrime(n)) n--; return Math.max(2, n); }
+function isPow2(n) { return n > 0 && (n & (n - 1)) === 0; }
+function nearestPow2(n) { let p = 1; while (p * 2 <= n) p *= 2; return (n - p < p * 2 - n) ? p : p * 2; }
+function nextSize(m) { if (m < 2) return 2; if (isPow2(m)) return m * 2; if (isPrime(m)) return nextPrime(2 * m); return 2 * m; }
+
+const STRATEGIES = {
+  chain:     { label: 'Separate chaining' },
+  linear:    { label: 'Linear probing' },
+  quadratic: { label: 'Quadratic probing' },
+  double:    { label: 'Double hashing' },
+  robin:     { label: 'Robin Hood hashing' },
+  cuckoo:    { label: 'Cuckoo hashing' },
+};
+
+/* Theory (Knuth): expected probes for a successful (S) / unsuccessful (U) lookup. */
+const THEORY = {
+  chain:     { S: a => 1 + a / 2, U: a => 1 + a },
+  linear:    { S: a => 0.5 * (1 + 1 / (1 - a)), U: a => 0.5 * (1 + 1 / ((1 - a) * (1 - a))) },
+  quadratic: { S: a => 1 - Math.log(1 - a) - a / 2, U: a => 1 / (1 - a) - a - Math.log(1 - a) },
+  double:    { S: a => (a < 1e-9 ? 1 : (1 / a) * Math.log(1 / (1 - a))), U: a => 1 / (1 - a) },
+};
+
+class HashTable {
+  constructor(o = {}) {
+    this.strategy = o.strategy || 'chain';
+    this.m = Math.max(1, o.m | 0 || 11);
+    this.hashName = o.hash || 'djb2';
+    this.seed = o.seed | 0;
+    this.tombstones = o.tombstones !== false;
+    this.autoResize = !!o.autoResize;
+    this.threshold = o.threshold || 0.75;
+    this.seq = 0;
+    this._alloc();
+  }
+  get isOA() { return this.strategy !== 'chain'; }
+  get usesTombs() { return this.strategy === 'linear' || this.strategy === 'quadratic' || this.strategy === 'double'; }
+  get half() { return Math.ceil(this.m / 2); }
+  get capacity() { return this.strategy === 'cuckoo' ? 2 * this.half : this.m; }
+  get bins() { return this.strategy === 'cuckoo' ? this.half : this.m; }  // home buckets for the histogram
+
+  _alloc() {
+    this.n = 0; this.tombs = 0;
+    this.buckets = null; this.slots = null; this.tables = null;
+    if (this.strategy === 'chain') this.buckets = Array.from({ length: this.m }, () => []);
+    else if (this.strategy === 'cuckoo') this.tables = [new Array(this.half).fill(null), new Array(this.half).fill(null)];
+    else this.slots = new Array(this.m).fill(null);
+  }
+  _hashes(k) { return { h: hashKey(this.hashName, k, this.seed), h2: hash2(k) }; }
+  home(e) { return this.strategy === 'cuckoo' ? e.h % this.half : e.h % this.m; }
+  dstep(h2) {
+    const m = this.m; if (m <= 2) return 1;
+    let s = 1 + (h2 % (m - 1));
+    while (gcd(s, m) !== 1) s = (s % (m - 1)) + 1;
+    return s;
+  }
+  _dist(e, pos) { return (pos - (e.h % this.m) + this.m) % this.m; }
+
+  /* ---- lookup: returns every place it looked (path) so the page can animate it ---- */
+  lookup(k) {
+    const { h, h2 } = this._hashes(k);
+    const path = [];
+    const st = this.strategy, m = this.m;
+    if (st === 'chain') {
+      const b = h % m, ch = this.buckets[b];
+      for (let i = 0; i < ch.length; i++) {
+        path.push({ s: b, i });
+        if (ch[i].k === k) return { found: true, entry: ch[i], loc: { s: b, i }, path, probes: path.length, h, h2 };
+      }
+      path.push({ s: b, i: -1 });
+      return { found: false, path, probes: path.length, h, h2 };
+    }
+    if (st === 'cuckoo') {
+      const p1 = h % this.half, p2 = h2 % this.half;
+      path.push({ t: 0, s: p1 });
+      const a = this.tables[0][p1];
+      if (a && a.k === k) return { found: true, entry: a, loc: { t: 0, s: p1 }, path, probes: 1, h, h2 };
+      path.push({ t: 1, s: p2 });
+      const b = this.tables[1][p2];
+      if (b && b.k === k) return { found: true, entry: b, loc: { t: 1, s: p2 }, path, probes: 2, h, h2 };
+      return { found: false, path, probes: 2, h, h2 };
+    }
+    let pos = h % m;
+    const step = st === 'double' ? this.dstep(h2) : 1;
+    for (let j = 0; j < m; j++) {
+      path.push({ s: pos });
+      const e = this.slots[pos];
+      if (e === null) break;
+      if (e !== TOMB && e.k === k) return { found: true, entry: e, loc: { s: pos }, path, probes: path.length, h, h2 };
+      if (st === 'robin' && e !== TOMB && this._dist(e, pos) < j) break;   // Robin Hood early exit
+      pos = st === 'quadratic' ? (pos + j + 1) % m : (pos + step) % m;
+    }
+    return { found: false, path, probes: path.length, h, h2 };
+  }
+
+  /* ---- insert (no resizing here; see put) ---- */
+  insert(k) {
+    const r = this.lookup(k);
+    if (r.found) { r.entry.v++; return { status: 'updated', path: r.path, probes: r.probes, loc: r.loc, entry: r.entry, moves: [], h: r.h, h2: r.h2 }; }
+    const e = { k, v: 1, h: r.h, h2: r.h2, seq: this.seq++ };
+    const res = this._insertEntry(e, r);
+    res.h = r.h; res.h2 = r.h2; res.entry = e;
+    if (res.status !== 'new') this.seq--;
+    return res;
+  }
+
+  _insertEntry(e, r) {
+    const st = this.strategy, m = this.m;
+    if (st === 'chain') {
+      const b = e.h % m, ch = this.buckets[b];
+      ch.push(e); this.n++;
+      const path = r ? r.path : [{ s: b, i: -1 }];
+      return { status: 'new', loc: { s: b, i: ch.length - 1 }, path, probes: path.length, collided: ch.length > 1, moves: [{ k: e.k, to: { s: b, i: ch.length - 1 }, evicted: null }] };
+    }
+    if (st === 'cuckoo') return this._cuckooInsert(e);
+    if (st === 'robin') return this._robinInsert(e);
+    // linear / quadratic / double with tombstone reuse
+    let path = r ? r.path : null;
+    if (!path) {
+      path = []; let pos = e.h % m; const step = st === 'double' ? this.dstep(e.h2) : 1;
+      for (let j = 0; j < m; j++) { path.push({ s: pos }); if (this.slots[pos] === null) break; pos = st === 'quadratic' ? (pos + j + 1) % m : (pos + step) % m; }
+    }
+    let target = -1;
+    for (const p of path) { const x = this.slots[p.s]; if (x === TOMB || x === null) { target = p.s; break; } }
+    if (target < 0) return { status: this.n >= m ? 'full' : 'noslot', path, probes: path.length, moves: [] };
+    if (this.slots[target] === TOMB) this.tombs--;
+    this.slots[target] = e; this.n++;
+    const used = path.findIndex(p => p.s === target) + 1;
+    return { status: 'new', loc: { s: target }, path: path.slice(0, used), probes: used, collided: target !== e.h % m, moves: [{ k: e.k, to: { s: target }, evicted: null }] };
+  }
+
+  _robinInsert(e) {
+    const m = this.m;
+    if (this.n >= m) return { status: 'full', path: [], probes: 0, moves: [] };
+    let pos = e.h % m, cur = e, d = 0;
+    const path = [], moves = [];
+    let loc = null;
+    for (let guard = 0; guard < 2 * m + 2; guard++) {
+      path.push({ s: pos });
+      const s = this.slots[pos];
+      if (s === null) {
+        this.slots[pos] = cur; moves.push({ k: cur.k, to: { s: pos }, evicted: null });
+        if (cur === e) loc = { s: pos };
+        break;
+      }
+      const sd = this._dist(s, pos);
+      if (sd < d) {             // the resident is closer to home than we are: take its slot
+        this.slots[pos] = cur; moves.push({ k: cur.k, to: { s: pos }, evicted: s.k });
+        if (cur === e) loc = { s: pos };
+        cur = s; d = sd;
+      }
+      pos = (pos + 1) % m; d++;
+    }
+    this.n++;
+    return { status: 'new', loc, path, probes: path.length, collided: path.length > 1, moves };
+  }
+
+  _cuckooInsert(e) {
+    const half = this.half;
+    const save = [this.tables[0].slice(), this.tables[1].slice()];
+    const maxKicks = Math.max(16, 4 * Math.ceil(Math.log2(2 * half + 1)));
+    let cur = e, t = 0;
+    const path = [], moves = [];
+    for (let kick = 0; kick <= maxKicks; kick++) {
+      const pos = t === 0 ? cur.h % half : cur.h2 % half;
+      path.push({ t, s: pos });
+      const ex = this.tables[t][pos];
+      this.tables[t][pos] = cur;
+      moves.push({ k: cur.k, to: { t, s: pos }, evicted: ex ? ex.k : null });
+      if (!ex) {
+        this.n++;
+        const L = this.lookup(e.k).loc;
+        return { status: 'new', loc: L, path, probes: path.length, collided: moves.length > 1, moves };
+      }
+      cur = ex; t = 1 - t;
+    }
+    this.tables = save;    // give up: roll back so nothing is lost
+    return { status: 'cycle', path, probes: path.length, moves };
+  }
+
+  /* ---- delete ---- */
+  remove(k) {
+    const r = this.lookup(k);
+    if (!r.found) return { removed: false, path: r.path, probes: r.probes, moves: [] };
+    const st = this.strategy, L = r.loc, moves = [];
+    if (st === 'chain') this.buckets[L.s].splice(L.i, 1);
+    else if (st === 'cuckoo') this.tables[L.t][L.s] = null;
+    else if (st === 'robin') {          // backward-shift deletion: no tombstones needed
+      const m = this.m; let pos = L.s, nx = (pos + 1) % m;
+      this.slots[pos] = null;
+      while (this.slots[nx] !== null && this._dist(this.slots[nx], nx) > 0) {
+        this.slots[pos] = this.slots[nx]; moves.push({ k: this.slots[pos].k, to: { s: pos } });
+        this.slots[nx] = null; pos = nx; nx = (nx + 1) % m;
+      }
+    } else {
+      if (this.tombstones) { this.slots[L.s] = TOMB; this.tombs++; }
+      else this.slots[L.s] = null;     // naive delete: can strand keys further along
+    }
+    this.n--;
+    return { removed: true, loc: L, path: r.path, probes: r.probes, entry: r.entry, moves, tombstone: this.usesTombs && this.tombstones };
+  }
+
+  /* ---- insert with optional automatic growth ---- */
+  /* Grow before inserting k if that insert would push the load past the threshold. */
+  growIfNeeded(k) {
+    if (!this.autoResize || this.lookup(k).found) return null;
+    const used = this.n + 1 + (this.usesTombs ? this.tombs : 0);   // tombstones also clog probing
+    if (used / this.capacity <= this.threshold) return null;
+    return this.growNow();
+  }
+  growNow(reason) {
+    const from = this.m, moved = this.n;
+    this.rebuild({ m: nextSize(this.m) });
+    return { from, to: this.m, moved, reason };
+  }
+  static failed(res) { return res.status === 'full' || res.status === 'noslot' || res.status === 'cycle'; }
+  put(k) {
+    let resized = this.growIfNeeded(k);
+    let res = this.insert(k);
+    for (let tries = 0; this.autoResize && tries < 8 && HashTable.failed(res); tries++) {
+      const g = this.growNow(res.status);
+      resized = resized ? { from: resized.from, to: g.to, moved: resized.moved + g.moved, reason: res.status } : g;
+      res = this.insert(k);
+    }
+    res.resized = resized;
+    return res;
+  }
+
+  entries() {
+    const out = [];
+    if (this.buckets) for (const b of this.buckets) for (const e of b) out.push(e);
+    else if (this.tables) for (const t of this.tables) for (const e of t) { if (e) out.push(e); }
+    else for (const e of this.slots) if (e && e !== TOMB) out.push(e);
+    return out.sort((a, b) => a.seq - b.seq);
+  }
+
+  /* Re-insert every key with a new configuration. Grows m if keys don't fit. */
+  rebuild(cfg = {}) {
+    const es = this.entries();
+    const hashChanged = (cfg.hash && cfg.hash !== this.hashName) || (cfg.seed !== undefined && cfg.seed !== this.seed);
+    if (cfg.hash) this.hashName = cfg.hash;
+    if (cfg.seed !== undefined) this.seed = cfg.seed | 0;
+    if (cfg.strategy) this.strategy = cfg.strategy;
+    if (cfg.m) this.m = Math.max(1, cfg.m | 0);
+    if (hashChanged) for (const e of es) e.h = hashKey(this.hashName, e.k, this.seed);
+    let grew = false;
+    for (let attempt = 0; attempt < 24; attempt++) {
+      if (this.isOA && this.capacity < es.length) { this.m = nextSize(this.m); grew = true; continue; }
+      this._alloc();
+      let ok = true;
+      for (const e of es) { const r = this._insertEntry(e, null); if (r.status !== 'new') { ok = false; break; } }
+      if (ok) return { ok: true, grew, moved: es.length };
+      this.m = nextSize(this.m); grew = true;
+    }
+    return { ok: false, grew, moved: 0 };
+  }
+
+  snapshot() {
+    if (this.buckets) return { kind: 'chain', buckets: this.buckets.map(b => b.slice()) };
+    if (this.tables) return { kind: 'cuckoo', tables: this.tables.map(t => t.slice()) };
+    return { kind: 'oa', tables: [this.slots.slice()] };
+  }
+
+  homeCounts() {
+    const c = new Array(this.bins).fill(0);
+    for (const e of this.entries()) c[this.home(e)]++;
+    return c;
+  }
+
+  /* Runs of occupied slots (tombstones count: probing walks through them). */
+  runs() {
+    if (!this.slots) return null;
+    const m = this.m, occ = this.slots.map(x => x !== null);
+    const id = new Array(m).fill(-1), lens = [];
+    if (occ.every(Boolean)) { id.fill(0); return { id, lens: [m], starts: [0] }; }
+    let start = occ.findIndex(x => !x);   // begin just after an empty slot so wrap-around runs stay whole
+    const starts = [];
+    for (let c = 1; c <= m; c++) {
+      const p = (start + c) % m;
+      if (occ[p]) {
+        const prev = (p - 1 + m) % m;
+        if (!occ[prev]) { lens.push(0); starts.push(p); }
+        id[p] = lens.length - 1; lens[lens.length - 1]++;
+      }
+    }
+    return { id, lens, starts };
+  }
+
+  /* Average probes for an unsuccessful lookup, starting from every slot (or a sample). */
+  _missFrom(pos, step) {
+    const st = this.strategy, m = this.m;
+    for (let j = 0; j < m; j++) {
+      const e = this.slots[pos];
+      if (e === null) return j + 1;
+      if (st === 'robin' && e !== TOMB && this._dist(e, pos) < j) return j + 1;
+      pos = st === 'quadratic' ? (pos + j + 1) % m : (pos + step) % m;
+    }
+    return m;
+  }
+
+  stats() {
+    const st = this.strategy, n = this.n, cap = this.capacity;
+    const out = { n, m: this.m, cap, alpha: n / cap, tombs: this.tombs, longest: 0, longestAt: -1, avgS: 0, avgU: 0, maxProbe: 0, maxProbeKey: null };
+    if (st === 'chain') {
+      let sumS = 0, sumU = 0;
+      this.buckets.forEach((b, i) => {
+        if (b.length > out.longest) { out.longest = b.length; out.longestAt = i; }
+        sumS += b.length * (b.length + 1) / 2; sumU += b.length + 1;
+      });
+      out.avgS = n ? sumS / n : 0; out.avgU = sumU / this.m;
+      out.maxProbe = out.longest;
+      return out;
+    }
+    let sumS = 0;
+    for (const e of this.entries()) {
+      const p = this.lookup(e.k).probes; sumS += p;
+      if (p > out.maxProbe) { out.maxProbe = p; out.maxProbeKey = e.k; }
+    }
+    out.avgS = n ? sumS / n : 0;
+    if (st === 'cuckoo') { out.avgU = 2; out.longest = out.maxProbe; return out; }
+    const m = this.m, samples = Math.min(m, 1024);
+    let sumU = 0;
+    for (let i = 0; i < samples; i++) {
+      const pos = Math.floor(i * m / samples);
+      const step = st === 'double' ? this.dstep(fmix32(Math.imul(pos + 1, 0x9E3779B1) >>> 0)) : 1;
+      sumU += this._missFrom(pos, step);
+    }
+    out.avgU = sumU / samples;
+    out.longest = out.maxProbe;
+    return out;
+  }
+}
+
+/* ---- Adversarial keys against djb2 (generated, not hard-coded) ----
+   djb2 processes a key as h = h*33 + c. For a 2-character block "xy" the block adds
+   33*x + y on top of h*33². The blocks "Az", "BY" and "C8" all add exactly 2267:
+     33*65 + 122 = 33*66 + 89 = 33*67 + 56 = 2267.
+   So after any block the running state is identical, whichever of the three was used.
+   Every string made of k such blocks therefore has the SAME full 32-bit djb2 hash:
+   3^k keys that collide for every table size m. */
+function djb2Collisions(k) {
+  const blocks = ['Az', 'BY', 'C8'];
+  let out = [''];
+  for (let i = 0; i < k; i++) out = out.flatMap(p => blocks.map(b => p + b));
+  return out;
+}
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const GENERATORS = {
+  'djb2-collisions': () => djb2Collisions(5),
+  usernames: () => Array.from({ length: 200 }, (_, i) => 'user' + (i + 1)),
+  files: () => Array.from({ length: 150 }, (_, i) => 'IMG_' + String(i + 1).padStart(4, '0') + '.jpg'),
+  hex: () => { const r = mulberry32(7); return Array.from({ length: 150 }, () => '#' + Math.floor(r() * 0x1000000).toString(16).padStart(6, '0')); },
+  uuid: () => { const r = mulberry32(11); const hx = n => Array.from({ length: n }, () => Math.floor(r() * 16).toString(16)).join('');
+    return Array.from({ length: 120 }, () => `${hx(8)}-${hx(4)}-4${hx(3)}-${'89ab'[Math.floor(r() * 4)]}${hx(3)}-${hx(12)}`); },
+  random1000: () => { const r = mulberry32(2024); const syl = ['ka','lo','mi','ne','ru','ta','vo','zi','be','do','fa','gu','he','ji','po','sa'];
+    const set = new Set(); while (set.size < 1000) { let w = ''; const L = 2 + Math.floor(r() * 3); for (let i = 0; i < L; i++) w += syl[Math.floor(r() * syl.length)]; set.add(w); } return [...set]; },
+};
+
+</script>
+<script>
+/* ===================== UI ===================== */
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const SVGNS = 'http://www.w3.org/2000/svg';
+const RM = matchMedia('(prefers-reduced-motion: reduce)');
+const motion = () => !RM.matches;
+const ABORT = Symbol('abort');
+let epoch = 0, opEpoch = 0;          // clearing the table bumps epoch: running animations stop at their next pause
+const sleep = ms => new Promise((res, rej) => setTimeout(() => (opEpoch !== epoch ? rej(ABORT) : res()), motion() ? ms : Math.min(ms, 20)));
+const fmt = n => Number(n).toLocaleString('en-US');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const q = s => '“' + esc(s) + '”';
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const DEBUG = new URLSearchParams(location.search).has('debug');
+
+/* ---------- datasets ---------- */
+const DATASETS = JSON.parse($('#datasets').textContent);
+for (const d of DATASETS) {
+  if (d.generator) d.keys = GENERATORS[d.generator]();
+  if (d.text) d.keys = d.text.toLowerCase().match(/[a-z]+(?:-[a-z]+)*/g);
+}
+const dsById = id => DATASETS.find(d => d.id === id);
+
+/* ---------- state ---------- */
+const S = { hash: 'djb2', seed: 42, m: 11, strategy: 'chain', tombstones: true, autoResize: false, threshold: 0.75 };
+let ht = new HashTable(S);
+const A = {
+  busy: false, queue: [], lost: new Set(), costs: [], costSum: 0, costN: 0,
+  firstCollision: null, trackBirthday: true, shown: new Set(), stats: null, perf: {},
+  lastTrace: null, ds: null, idx: 0, playing: false, statsDue: 0, everResized: false, floodSeen: false,
+};
+
+/* ---------- DOM refs ---------- */
+const keyIn = $('#keyIn'), msgEl = $('#msg'), pipeEl = $('#pipeline'), cardsEl = $('#cards');
+const viewEl = $('#view'), svg = $('#svg'), gSlots = $('#gSlots'), gKeys = $('#gKeys');
+const dense = $('#dense'), tip = $('#tip');
+
+/* ---------- queue: one animated operation at a time ---------- */
+function enqueue(fn) { A.queue.push(fn); if (!A.busy) pump(); }
+async function pump() {
+  A.busy = true;
+  while (A.queue.length) { const fn = A.queue.shift(); opEpoch = epoch; try { await fn(); } catch (e) { if (e !== ABORT) console.error(e); } }
+  A.busy = false;
+}
+function say(html) { msgEl.innerHTML = html; }
+
+/* =========================================================
+   PIPELINE: key → running hash → big number → mod m → slot
+   ========================================================= */
+const MAXCH = 22;
+function pipeHTML(key, tr, shown) {
+  const hue = keyHue(key), chars = [...key];
+  const H = HASHES[S.hash];
+  let ch = '';
+  chars.slice(0, MAXCH).forEach((c, i) => {
+    const cls = i < shown ? (i === shown - 1 ? 'on cur' : 'on') : '';
+    ch += `<span class="${cls}" title="${esc(c)} = ${key.charCodeAt(i)} → h = ${fmt(tr.steps[i] ?? 0)}">${c === ' ' ? '␣' : esc(c)}</span>`;
+  });
+  if (chars.length > MAXCH) ch += `<span title="${chars.length - MAXCH} more characters">…</span>`;
+  const done = shown >= chars.length;
+  const running = shown === 0 ? tr.start : (done ? tr.final : tr.steps[shown - 1]);
+  let idx = '', sub = '';
+  const m = ht.m;
+  if (ht.strategy === 'cuckoo') {
+    const half = ht.half, h2 = hash2(key);
+    idx = `<span class="arr">→</span><div class="p-box"><small>mod ${half}</small><b>T1</b></div><span class="arr">→</span><div class="p-box p-idx"><small>T1 slot</small><b>${done ? tr.final % half : '?'}</b></div>`;
+    sub = `· second table: h₂ mod ${half} = <b>${h2 % half}</b>`;
+  } else {
+    idx = `<span class="arr">→</span><div class="p-box"><small>&nbsp;</small><b>mod ${m}</b></div><span class="arr">→</span><div class="p-box p-idx"><small>${ht.strategy === 'chain' ? 'bucket' : 'slot'}</small><b>${done ? tr.final % m : '?'}</b></div>`;
+    if (ht.strategy === 'double') sub = `· step = 1 + h₂ mod ${m - 1} → <b>${ht.dstep(hash2(key))}</b>`;
+  }
+  return `<div class="pipe">
+    <div class="p-key" style="--h:${hue}">${esc(chars.length > 40 ? key.slice(0, 40) + '…' : key)}</div><span class="arr">→</span>
+    <div class="p-chars" aria-hidden="true">${ch}</div><span class="arr">→</span>
+    <div class="p-box"><small>h${H.fin && done ? ' (mixed)' : ''}</small><b>${fmt(running)}</b></div>${idx}
+  </div><div class="p-sub">${esc(H.label)}: <code>${esc(H.formula)}</code> ${sub}</div>`;
+}
+function showPipe(key) {
+  const tr = hashTrace(S.hash, key, S.seed);
+  pipeEl.innerHTML = pipeHTML(key, tr, key.length);
+  A.lastTrace = { key, final: tr.final };
+}
+async function animatePipe(key) {
+  const tr = hashTrace(S.hash, key, S.seed);
+  const n = key.length, per = clamp(Math.round(700 / Math.max(1, n)), 25, 90);
+  if (!motion() || n === 0) { showPipe(key); return; }
+  for (let i = 1; i <= n; i++) {
+    if (i <= MAXCH || i === n) { pipeEl.innerHTML = pipeHTML(key, tr, i); await sleep(per); }
+  }
+  pipeEl.innerHTML = pipeHTML(key, tr, n);
+  A.lastTrace = { key, final: tr.final };
+  await sleep(180);
+}
+function pipeOrigin() {
+  const el = pipeEl.querySelector('.p-idx') || pipeEl.querySelector('.p-key');
+  if (!el) return null;
+  const r = el.getBoundingClientRect(), s = svg.getBoundingClientRect();
+  return { x: r.left - s.left, y: r.top - s.top };
+}
+
+/* =========================================================
+   TABLE VIEW
+   Large mode (≤ 64 slots): SVG, one persistent element per key,
+   so keys glide when they move (rehash, Robin Hood, cuckoo kicks).
+   Dense mode (> 64 slots): canvas strip/heatmap, keys on hover.
+   ========================================================= */
+const V = { mode: null, L: null, keyEls: new Map(), dense: null, hl: null };
+const locId = l => (l.i !== undefined ? `b${l.s}i${l.i}` : `t${l.t || 0}s${l.s}`);
+const slotCount = snap => snap.kind === 'chain' ? snap.buckets.length : snap.tables.reduce((a, t) => a + t.length, 0);
+
+function snapRuns(tab) {          // occupied runs, for colouring clusters
+  const m = tab.length, occ = tab.map(x => x !== null);
+  const id = new Array(m).fill(-1), lens = [];
+  if (!occ.some(x => !x)) { id.fill(0); return { id, lens: [m] }; }
+  const start = occ.findIndex(x => !x);
+  for (let c = 1; c <= m; c++) {
+    const p = (start + c) % m;
+    if (!occ[p]) continue;
+    if (!occ[(p - 1 + m) % m]) lens.push(0);
+    id[p] = lens.length - 1; lens[lens.length - 1]++;
+  }
+  return { id, lens };
+}
+
+function layoutLarge(snap, W) {
+  const L = { cells: [], extras: '', keyPos: new Map(), loc: new Map(), H: 0, chainEnd: new Map() };
+  if (snap.kind === 'chain') {
+    const m = snap.buckets.length;
+    const cols = Math.max(1, Math.min(4, Math.floor(W / 250), Math.ceil(m / 12)));
+    const rowsPer = Math.ceil(m / cols), colW = W / cols, rowH = 34;
+    const nodeW = clamp(Math.floor(colW * 0.2), 64, 96), gap = 14, bw = 38;
+    snap.buckets.forEach((ch, b) => {
+      const col = Math.floor(b / rowsPer), row = b % rowsPer;
+      const x0 = col * colW, y = row * rowH + 4;
+      const cell = { id: `b${b}`, x: x0 + 2, y, w: bw, h: 28, label: b, cls: '' };
+      L.cells.push(cell); L.loc.set(cell.id, { cell });
+      L.loc.set(`b${b}i-1`, { cell });
+      const avail = colW - bw - 12 - 6;
+      const fit = Math.max(1, Math.floor((avail + gap) / (nodeW + gap)));
+      const vis = ch.length <= fit ? ch.length : fit - 1;
+      let px = x0 + 2 + bw;
+      for (let i = 0; i < vis; i++) {
+        const nx = x0 + bw + 14 + i * (nodeW + gap);
+        L.extras += `<path class="link" d="M${px + 1} ${y + 14} H${nx - 2}" marker-end="url(#arrow)"/>`;
+        L.keyPos.set(ch[i].k, { x: nx, y, w: nodeW, h: 28, e: ch[i] });
+        L.loc.set(`b${b}i${i}`, { key: ch[i].k });
+        px = nx + nodeW;
+      }
+      if (ch.length > vis) {
+        const nx = x0 + bw + 14 + vis * (nodeW + gap);
+        L.extras += `<path class="link" d="M${px + 1} ${y + 14} H${nx - 2}" marker-end="url(#arrow)"/>`;
+        L.extras += `<g class="more" id="more${b}" transform="translate(${nx},${y})"><rect width="54" height="28" rx="6"/><text x="27" y="18.5" text-anchor="middle">+${ch.length - vis}</text></g>`;
+        for (let i = vis; i < ch.length; i++) L.loc.set(`b${b}i${i}`, { more: `more${b}` });
+      }
+    });
+    L.H = rowsPer * rowH + 8;
+    return L;
+  }
+  const cuckoo = snap.kind === 'cuckoo';
+  const labelW = cuckoo ? 28 : 0;
+  const showRuns = ht.strategy === 'linear' || ht.strategy === 'robin';
+  let y0 = 0;
+  snap.tables.forEach((tab, t) => {
+    const m = tab.length, avail = W - labelW;
+    let cols = Math.max(1, Math.min(m, Math.floor(avail / 84)));
+    const rows = Math.ceil(m / cols); cols = Math.ceil(m / rows);
+    const cw = avail / cols, chh = 50;
+    const runs = showRuns ? snapRuns(tab) : null;
+    if (cuckoo) L.extras += `<text class="tlabel" x="2" y="${y0 + chh / 2 + 4}">T${t + 1}</text>`;
+    for (let s = 0; s < m; s++) {
+      const c = s % cols, r = Math.floor(s / cols);
+      const x = labelW + c * cw, y = y0 + r * chh;
+      const v = tab[s];
+      const cell = { id: `t${t}s${s}`, x: x + 2, y: y + 2, w: cw - 4, h: chh - 4, label: s, cls: '' };
+      if (runs && runs.id[s] >= 0) {
+        const len = runs.lens[runs.id[s]];
+        const hue = (runs.id[s] * 67 + 200) % 360;
+        cell.style = `fill:hsl(${hue} 70% 55% / ${clamp(0.10 + len * 0.025, 0.12, 0.35)})`;
+        const first = (s === 0 && runs.id[m - 1] !== runs.id[s]) || (s > 0 && runs.id[s - 1] !== runs.id[s]);
+        if (first && len >= 3) L.extras += `<text class="runlab" x="${x + cw - 6}" y="${y + 13}" text-anchor="end" style="fill:hsl(${hue} 70% 45%)">run of ${len}</text>`;
+      }
+      L.cells.push(cell); L.loc.set(cell.id, { cell });
+      if (v === TOMB) {
+        L.extras += `<text class="ghost" x="${x + cw / 2}" y="${y + chh / 2 + 8}" text-anchor="middle">👻</text>`;
+      } else if (v) {
+        L.keyPos.set(v.k, { x: x + 6, y: y + 16, w: cw - 12, h: chh - 22, e: v });
+        L.loc.get(cell.id).key = v.k;
+      }
+    }
+    y0 += rows * chh + (cuckoo ? 12 : 0);
+  });
+  L.H = y0 + 4;
+  return L;
+}
+
+function keyElement(k, e) {
+  const g = document.createElementNS(SVGNS, 'g');
+  g.setAttribute('class', 'kel'); g.dataset.k = k;
+  g.style.setProperty('--h', keyHue(k));
+  g.innerHTML = '<rect class="kbg" rx="6"/><text class="ktx"/><text class="kcnt"/><title/>';
+  g.addEventListener('click', () => { keyIn.value = k; queueLookup(k); });
+  gKeys.appendChild(g);
+  return g;
+}
+function sizeKey(g, p) {
+  const r = g.firstChild;
+  r.setAttribute('width', p.w); r.setAttribute('height', p.h);
+  const tx = g.children[1], cn = g.children[2];
+  const cnt = p.e.v > 1 ? '×' + p.e.v : '';
+  const room = Math.max(2, Math.floor((p.w - 10 - cnt.length * 6.5) / 7.3));
+  const k = p.e.k;
+  tx.textContent = k.length > room ? k.slice(0, room - 1) + '…' : k;
+  tx.setAttribute('x', 6); tx.setAttribute('y', p.h / 2 + 4.2);
+  cn.textContent = cnt; cn.setAttribute('x', p.w - 4); cn.setAttribute('y', p.h / 2 + 3.5); cn.setAttribute('text-anchor', 'end');
+  g.lastChild.textContent = `${k}\nhash ${fmt(p.e.h)} → home ${ht.home(p.e)}${p.e.v > 1 ? `\ncount ${p.e.v}` : ''}`;
+}
+function place(g, x, y, instant) {
+  if (instant) { g.style.transition = 'none'; g.style.transform = `translate(${x}px,${y}px)`; g.getBoundingClientRect(); g.style.transition = ''; }
+  else g.style.transform = `translate(${x}px,${y}px)`;
+}
+
+/* render(snapshot, {enter:{k,from}, floating:{k,e,near}, instant}) */
+function render(snap = ht.snapshot(), opts = {}) {
+  const big = slotCount(snap) > 64;
+  if (big) return renderDense(snap, opts);
+  if (V.mode !== 'svg') { V.mode = 'svg'; dense.hidden = true; svg.style.display = ''; }
+  const W = Math.max(260, viewEl.clientWidth);
+  const L = layoutLarge(snap, W);
+  V.L = L;
+  svg.setAttribute('viewBox', `0 0 ${W} ${L.H}`);
+  svg.setAttribute('width', W); svg.setAttribute('height', L.H);
+  let html = '<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="currentColor" opacity=".6"/></marker></defs>';
+  for (const c of L.cells) {
+    html += `<rect class="cell ${c.cls}" id="c-${c.id}" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="7" ${c.style ? `style="${c.style}"` : ''}/>`;
+    html += `<text class="idx" x="${c.x + 4}" y="${c.y + 11}">${c.label}</text>`;
+  }
+  gSlots.innerHTML = html + L.extras;
+  gSlots.style.color = css('--muted');
+
+  const seen = new Set();
+  for (const [k, p] of L.keyPos) {
+    seen.add(k);
+    let g = V.keyEls.get(k);
+    const isNew = !g;
+    if (isNew) { g = keyElement(k, p.e); V.keyEls.set(k, g); }
+    g.classList.remove('leaving', 'floating');
+    g.classList.toggle('lost', A.lost.has(k));
+    sizeKey(g, p);
+    if (isNew) {
+      const from = opts.enter && opts.enter.k === k && opts.enter.from;
+      if (from && motion()) place(g, from.x, from.y, true);
+      else { place(g, p.x, p.y - 14, true); g.style.opacity = 0; }
+      requestAnimationFrame(() => { g.style.opacity = ''; place(g, p.x, p.y); });
+    } else place(g, p.x, p.y, !!opts.instant);
+  }
+  if (opts.floating) {          // a key kicked out mid-animation hovers above its old slot
+    const f = opts.floating, cell = L.loc.get(locId(f.near));
+    let g = V.keyEls.get(f.k);
+    if (!g) { g = keyElement(f.k, f.e); V.keyEls.set(f.k, g); }
+    seen.add(f.k);
+    const c = cell && cell.cell;
+    const w = c ? c.w - 12 : 80;
+    sizeKey(g, { w, h: 26, e: f.e });
+    g.classList.add('floating');
+    place(g, c ? c.x + 10 : 0, c ? c.y - 20 : 0);
+    gKeys.appendChild(g);
+  }
+  for (const [k, g] of V.keyEls) {
+    if (!seen.has(k)) {
+      V.keyEls.delete(k);
+      g.classList.add('leaving');
+      setTimeout(() => g.remove(), motion() ? 350 : 0);
+    }
+  }
+  applyHL();
+}
+
+/* ---- dense canvas mode ---- */
+function renderDense(snap, opts = {}) {
+  if (V.mode !== 'dense') {
+    V.mode = 'dense'; svg.style.display = 'none'; dense.hidden = false;
+    for (const g of V.keyEls.values()) g.remove();
+    V.keyEls.clear();
+  }
+  const W = Math.max(260, viewEl.clientWidth), dpr = window.devicePixelRatio || 1;
+  const tabs = snap.kind === 'chain' ? [snap.buckets] : snap.tables;
+  const total = tabs.reduce((a, t) => a + t.length, 0);
+  const cell = clamp(Math.floor(Math.sqrt((W * 300) / total)), 5, 20);
+  const cols = Math.max(1, Math.floor(W / cell));
+  const labelGap = tabs.length > 1 ? 16 : 0;
+  let H = 0; const offs = [];
+  for (const t of tabs) { offs.push(H + labelGap); H += labelGap + Math.ceil(t.length / cols) * cell + (tabs.length > 1 ? 8 : 0); }
+  dense.width = W * dpr; dense.height = H * dpr;
+  dense.style.height = H + 'px';
+  const ctx = dense.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const dark = css('--kl') === '30%';
+  const slotC = css('--slot'), ink = css('--ink');
+  const ideal = Math.max(1, ht.n / Math.max(1, ht.bins));
+  tabs.forEach((tab, t) => {
+    if (tabs.length > 1) { ctx.fillStyle = css('--muted'); ctx.font = '600 11px system-ui'; ctx.fillText('T' + (t + 1), 0, offs[t] - 4); }
+    for (let s = 0; s < tab.length; s++) {
+      const x = (s % cols) * cell, y = offs[t] + Math.floor(s / cols) * cell;
+      const v = tab[s];
+      let fill = slotC;
+      if (snap.kind === 'chain') {
+        const len = v.length;
+        if (len) { const f = clamp(len / (2.5 * ideal), 0.08, 1); fill = `hsl(${250 - f * 230} 75% ${dark ? 30 + f * 25 : 78 - f * 30}%)`; }
+      } else if (v === TOMB) fill = dark ? '#3a3f4a' : '#c8ccd4';
+      else if (v) fill = `hsl(${keyHue(v.k)} 65% ${dark ? 48 : 60}%)`;
+      ctx.fillStyle = fill;
+      ctx.fillRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
+      if (snap.kind !== 'chain' && v && v !== TOMB && A.lost.has(v.k)) { ctx.strokeStyle = css('--bad'); ctx.lineWidth = 1.5; ctx.strokeRect(x + 1, y + 1, cell - 2, cell - 2); }
+      if (snap.kind === 'chain' && v.length && cell >= 16) { ctx.fillStyle = ink; ctx.font = `600 ${cell >= 18 ? 10 : 9}px ${css('--mono')}`; ctx.textAlign = 'center'; ctx.fillText(v.length, x + cell / 2, y + cell / 2 + 3.5); ctx.textAlign = 'left'; }
+    }
+  });
+  V.dense = { snap, cell, cols, offs, tabs, W, H };
+  drawDenseHL();
+}
+function denseCellAt(px, py) {
+  const D = V.dense; if (!D) return null;
+  for (let t = D.tabs.length - 1; t >= 0; t--) {
+    if (py >= D.offs[t]) {
+      const s = Math.floor((py - D.offs[t]) / D.cell) * D.cols + Math.floor(px / D.cell);
+      if (s >= 0 && s < D.tabs[t].length && px < D.cols * D.cell) return { t, s };
+      return null;
+    }
+  }
+  return null;
+}
+function drawDenseHL() {
+  const D = V.dense, hl = V.hl; if (!D || !hl) return;
+  const ctx = dense.getContext('2d'), acc = css('--accent');
+  const box = (l, w, a) => {
+    const t = l.t || 0, s = l.s; const x = (s % D.cols) * D.cell, y = D.offs[t] + Math.floor(s / D.cols) * D.cell;
+    ctx.globalAlpha = a; ctx.strokeStyle = acc; ctx.lineWidth = w; ctx.strokeRect(x + w / 2, y + w / 2, D.cell - w, D.cell - w); ctx.globalAlpha = 1;
+  };
+  (hl.trail || []).forEach(l => box(l, 1.5, 0.6));
+  if (hl.cur) box(hl.cur, 2.5, 1);
+}
+dense.addEventListener('mousemove', ev => {
+  const r = dense.getBoundingClientRect(), c = denseCellAt(ev.clientX - r.left, ev.clientY - r.top);
+  if (!c) { tip.hidden = true; return; }
+  const v = V.dense.tabs[c.t][c.s];
+  let txt;
+  if (V.dense.snap.kind === 'chain') {
+    txt = `bucket ${c.s}: ${v.length} key${v.length === 1 ? '' : 's'}`;
+    if (v.length) txt += '\n' + v.slice(0, 12).map(e => e.k + (e.v > 1 ? ` ×${e.v}` : '')).join('\n') + (v.length > 12 ? `\n… ${v.length - 12} more` : '');
+  } else {
+    const lab = V.dense.tabs.length > 1 ? `T${c.t + 1} slot ${c.s}` : `slot ${c.s}`;
+    txt = v === TOMB ? `${lab}: tombstone 👻` : v ? `${lab}: ${v.k}${v.v > 1 ? ' ×' + v.v : ''}\nhome ${ht.home(v)}${A.lost.has(v.k) ? '\nunreachable!' : ''}` : `${lab}: empty`;
+  }
+  tip.textContent = txt; tip.hidden = false;
+  const vr = viewEl.getBoundingClientRect();
+  tip.style.left = clamp(ev.clientX - vr.left + 12, 0, vr.width - 200) + 'px';
+  tip.style.top = (ev.clientY - vr.top + 14) + 'px';
+});
+dense.addEventListener('mouseleave', () => { tip.hidden = true; });
+dense.addEventListener('click', ev => {
+  const r = dense.getBoundingClientRect(), c = denseCellAt(ev.clientX - r.left, ev.clientY - r.top);
+  if (!c) return; const v = V.dense.tabs[c.t][c.s];
+  const k = Array.isArray(v) ? (v[0] && v[v.length - 1].k) : (v && v !== TOMB && v.k);
+  if (k) { keyIn.value = k; queueLookup(k); }
+});
+
+/* ---- highlights ---- */
+function setHL(hl) { V.hl = hl; if (V.mode === 'dense') { renderDense(V.dense.snap); } else applyHL(); }
+function elFor(loc) {
+  if (!V.L) return null;
+  const e = V.L.loc.get(locId(loc)); if (!e) return null;
+  if (e.key) return V.keyEls.get(e.key);
+  if (e.more) return document.getElementById(e.more);
+  if (e.cell) return document.getElementById('c-' + e.cell.id);
+  return null;
+}
+function applyHL() {
+  document.querySelectorAll('.hl-cur,.hl-trail,.found').forEach(el => el.classList.remove('hl-cur', 'hl-trail', 'found'));
+  const hl = V.hl; if (!hl || V.mode !== 'svg') return;
+  for (const l of hl.trail || []) { const el = elFor(l); if (el) el.classList.add('hl-trail'); }
+  if (hl.cur) { const el = elFor(hl.cur); if (el) el.classList.add(hl.found ? 'found' : 'hl-cur'); }
+}
+function pulse(locs) {
+  if (V.mode !== 'svg') { setHL({ trail: locs }); setTimeout(() => setHL(null), 4000); return; }
+  for (const l of locs) { const el = elFor(l); if (el) { el.classList.remove('pulse'); void el.getBoundingClientRect(); el.classList.add('pulse'); setTimeout(() => el.classList.remove('pulse'), 4200); } }
+}
+async function walk(path, label, { fast = false } = {}) {
+  const trail = [];
+  for (let i = 0; i < path.length; i++) {
+    setHL({ cur: path[i], trail: trail.slice() });
+    if (label) say(`${label}: step ${i + 1}…`);
+    const d = fast ? 40 : i < 8 ? 300 : i < 30 ? 90 : 18;
+    await sleep(d);
+    trail.push(path[i]);
+  }
+}
+
+/* =========================================================
+   OPERATIONS
+   ========================================================= */
+function cloneSnap(s) { return s.kind === 'chain' ? { kind: 'chain', buckets: s.buckets.map(b => b.slice()) } : { kind: s.kind, tables: s.tables.map(t => t.slice()) }; }
+function withoutKey(snap, k) {
+  const s = cloneSnap(snap);
+  if (s.kind === 'chain') s.buckets = s.buckets.map(b => b.filter(e => e.k !== k));
+  else s.tables = s.tables.map(t => t.map(e => (e && e !== TOMB && e.k === k ? null : e)));
+  return s;
+}
+function computeLost() {
+  A.lost.clear();
+  if (!ht.usesTombs) return;
+  for (const e of ht.entries()) if (!ht.lookup(e.k).found) A.lost.add(e.k);
+}
+function recordCost(c) {
+  A.costs.push(c); if (A.costs.length > 160) A.costs.shift();
+  A.costSum += c; A.costN++;
+}
+function placeWord(res) {
+  if (ht.strategy === 'chain') return `bucket ${res.loc.s}`;
+  if (ht.strategy === 'cuckoo') return `T${res.loc.t + 1} slot ${res.loc.s}`;
+  return `slot ${res.loc.s}`;
+}
+
+/* bookkeeping shared by animated and fast inserts */
+function afterInsert(key, res) {
+  if (res.status === 'new') {
+    recordCost(res.probes + (res.resized ? res.resized.moved : 0));
+    if (A.trackBirthday && !A.firstCollision && res.collided) {
+      A.firstCollision = { n: ht.n, m: ht.bins };
+      teach('birthday', res);
+    }
+  } else if (res.status === 'updated') recordCost(res.probes);
+  if (res.resized) { A.everResized = true; A.trackBirthday = false; }
+  computeLostIfNeeded();
+  teachAfterInsert(key, res);
+  scheduleStats();
+  saveURL();
+}
+function computeLostIfNeeded() { if (ht.usesTombs && !ht.tombstones) computeLost(); else if (A.lost.size) computeLost(); }
+
+function insertMessage(key, res) {
+  if (res.status === 'updated') return `${q(key)} was already there, so its count went up to <b>${res.entry.v}</b>.`;
+  if (res.status === 'full') return `<span class="no">Table full.</span> No free slot left for ${q(key)}.`;
+  if (res.status === 'noslot') return `<span class="no">No slot found</span> for ${q(key)} after ${res.probes} probes, even though slots are free.`;
+  if (res.status === 'cycle') return `<span class="no">Eviction cycle.</span> Keys kept kicking each other out; ${q(key)} was not inserted.`;
+  let s = `${q(key)} → ${placeWord(res)}`;
+  if (ht.strategy === 'chain') s += res.collided ? `, joining a chain of ${res.loc.i + 1}.` : '. Empty bucket, no collision.';
+  else if (ht.strategy === 'cuckoo') s += res.moves.length > 1 ? ` after ${res.moves.length - 1} eviction${res.moves.length > 2 ? 's' : ''}.` : '.';
+  else if (ht.strategy === 'robin') s += res.moves.length > 1 ? ` (${res.moves.length - 1} Robin Hood swap${res.moves.length > 2 ? 's' : ''}).` : res.probes > 1 ? ` after ${res.probes} probes.` : '. First try.';
+  else s += res.probes > 1 ? `: ${res.probes} probes (${res.path.map(p => p.s).join(' → ')}).` : '. First try.';
+  if (res.resized) s += ` The table grew ${res.resized.from} → ${res.resized.to} first.`;
+  return s;
+}
+
+async function doInsert(key) {
+  key = String(key);
+  if (!key) return;
+  await animatePipe(key);
+  const g1 = ht.growIfNeeded(key);
+  if (g1) { computeLostIfNeeded(); say(`Load factor would pass ${ht.threshold}: <b>rehashing</b> into ${g1.to} slots. Every key moves.`); render(); await sleep(1100); showPipe(key); }
+  let base = ht.snapshot();
+  let res = ht.insert(key);
+  let resized = g1;
+  for (let tries = 0; ht.autoResize && tries < 8 && HashTable.failed(res); tries++) {
+    if (res.status === 'cycle' && res.moves.length > 1) await replay(base, res.moves.slice(0, 8));
+    const g = ht.growNow(res.status);
+    resized = resized ? { from: resized.from, to: g.to, moved: resized.moved + g.moved } : g;
+    say(`${res.status === 'cycle' ? 'Eviction cycle' : 'No room'}: growing to ${g.to} slots and rehashing.`);
+    render(); await sleep(1000); showPipe(key);
+    base = ht.snapshot(); res = ht.insert(key);
+  }
+  res.resized = resized;
+  if (res.path.length && !(res.status === 'new' && ht.strategy === 'chain' && res.path.length === 1)) await walk(res.path, null, { fast: true });
+  if (res.moves && res.moves.length > 1) await replay(base, res.moves.slice(0, 14));
+  setHL(res.loc ? { cur: res.loc, found: true } : null);
+  render(ht.snapshot(), { enter: res.status === 'new' ? { k: key, from: pipeOrigin() } : null });
+  say(insertMessage(key, res));
+  afterInsert(key, res);
+  if (res.status === 'updated') pulse([res.loc]);
+  await sleep(500);
+  setHL(null);
+}
+
+async function replay(base, moves) {
+  const snap = cloneSnap(base);
+  const byKey = new Map(ht.entries().map(e => [e.k, e]));
+  let floating = null;
+  const findEntry = k => byKey.get(k) || (floating && floating.k === k ? floating.e : null) || { k, v: 1, h: 0 };
+  for (const mv of moves) {
+    const e = findEntry(mv.k);
+    const tab = snap.tables[mv.to.t || 0];
+    const prev = tab[mv.to.s];
+    snap.tables.forEach(t => { const i = t.findIndex(x => x && x !== TOMB && x.k === mv.k); if (i >= 0) t[i] = null; });
+    tab[mv.to.s] = e;
+    floating = mv.evicted ? { k: mv.evicted, e: prev && prev.k === mv.evicted ? prev : findEntry(mv.evicted), near: mv.to } : null;
+    setHL({ cur: mv.to });
+    render(snap, { floating });
+    await sleep(moves.length > 6 ? 260 : 480);
+  }
+}
+
+function queueInsert(k) { enqueue(() => doInsert(k)); }
+function queueLookup(k) {
+  enqueue(async () => {
+    showPipe(k);
+    const r = ht.lookup(k);
+    await walk(r.path, `Looking up ${q(k)}`);
+    if (r.found) { setHL({ cur: r.loc, found: true, trail: r.path.slice(0, -1) }); say(`<span class="ok">Found ${q(k)} in ${r.probes} step${r.probes > 1 ? 's' : ''}.</span>${r.entry.v > 1 ? ` Count: ${r.entry.v}.` : ''}`); }
+    else {
+      setHL({ trail: r.path });
+      const last = r.path[r.path.length - 1];
+      let why = '';
+      if (ht.strategy === 'chain') why = ' Reached the end of the chain.';
+      else if (ht.strategy === 'cuckoo') why = ' It can only be in one of these two slots.';
+      else if (last && ht.slots && ht.slots[last.s] === null) why = ' Hit an empty slot, so it can’t be further along.';
+      else if (ht.strategy === 'robin') why = ' Robin Hood stops early: the next key is closer to home than this one would be.';
+      say(`<span class="no">${q(k)} not found after ${r.probes} step${r.probes > 1 ? 's' : ''}.</span>${why}${A.lost.has(k) ? ' <b>But it IS in the table!</b>' : ''}`);
+    }
+    await sleep(1400);
+    setHL(null);
+  });
+}
+function queueDelete(k) {
+  enqueue(async () => {
+    showPipe(k);
+    const r = ht.lookup(k);
+    await walk(r.path, `Deleting ${q(k)}`, { fast: r.path.length > 6 });
+    const res = ht.remove(k);
+    if (!res.removed) { say(`${q(k)} isn't in the table.`); setHL(null); return; }
+    setHL(null);
+    const wasLost = new Set(A.lost);
+    computeLostIfNeeded();
+    render();
+    let s = `Deleted ${q(k)}.`;
+    if (res.tombstone) s += ' Its slot keeps a tombstone 👻 so lookups for keys further along still walk past it.';
+    else if (ht.strategy === 'robin' && res.moves.length) s += ` ${res.moves.length} key${res.moves.length > 1 ? 's' : ''} shifted back one slot (backward-shift deletion, no tombstone needed).`;
+    say(s);
+    scheduleStats(); saveURL();
+    const newly = [...A.lost].filter(x => !wasLost.has(x));
+    if (res.tombstone) teach('tomb', res);
+    if (newly.length) { teach('broken', { key: newly[0], count: newly.length }); await sleep(900); queueLookup(newly[0]); }
+    if (ht.tombs >= Math.max(3, ht.m * 0.2)) teach('tombpile');
+  });
+}
+
+/* fast path for bulk play: no animation, one render per frame */
+function fastInsert(k) {
+  const res = ht.put(k);
+  if (res.status === 'new' && res.resized) say(`Rehashed ${res.resized.from} → ${res.resized.to}`);
+  afterInsert(k, res);
+  return res;
+}
+
+/* =========================================================
+   STATS, HISTOGRAM, SPARKLINE, PERF CHART
+   ========================================================= */
+let statsTimer = 0;
+function scheduleStats() {
+  if (A.playing && playSpeed() > 3) { if (!statsTimer) statsTimer = setTimeout(() => { statsTimer = 0; refreshStats(); }, 200); }
+  else refreshStats();
+}
+function refreshStats() {
+  const st = ht.stats(); A.stats = st;
+  $('#st-n').textContent = fmt(st.n);
+  $('#st-m').textContent = ht.strategy === 'cuckoo' ? `2×${ht.half}` : fmt(ht.m);
+  $('#st-a').textContent = st.alpha.toFixed(2);
+  const gmax = Math.max(1, Math.ceil(st.alpha));
+  const f = $('#g-fill');
+  f.style.width = clamp(st.alpha / gmax * 100, 0, 100) + '%';
+  const lim = ht.strategy === 'cuckoo' ? 0.5 : ht.isOA ? 0.7 : 1;
+  f.style.background = st.alpha < lim * 0.7 ? css('--good') : st.alpha < lim ? css('--warn') : css('--bad');
+  const th = $('#g-th');
+  th.style.display = ht.autoResize ? 'block' : 'none';
+  th.style.left = clamp(ht.threshold / gmax * 100, 0, 100) + '%';
+  $('#st-long-lab').textContent = ht.strategy === 'chain' ? 'longest chain' : 'longest probe run';
+  $('#st-long').textContent = st.longest;
+  $('#st-avg').textContent = st.n ? `${st.avgS.toFixed(2)} / ${st.avgU.toFixed(2)}` : `– / ${st.avgU.toFixed(2)}`;
+  $('#st-tomb-wrap').style.display = ht.usesTombs ? '' : 'none';
+  $('#st-tomb').textContent = st.tombs;
+  $('#st-bday').textContent = A.firstCollision ? `key #${A.firstCollision.n} of ${A.firstCollision.m}` : (A.trackBirthday ? 'none yet' : '–');
+  $('#cleanBtn').disabled = !ht.tombs;
+  // perf samples
+  if (st.n > 0) {
+    const arr = A.perf[ht.strategy] || (A.perf[ht.strategy] = []);
+    const last = arr[arr.length - 1];
+    if (st.n && (!last || Math.abs(last.a - st.alpha) > 0.008) && st.alpha < 1.0001) { arr.push({ a: st.alpha, S: st.avgS, U: st.avgU }); if (arr.length > 400) arr.shift(); }
+  }
+  drawHist(); drawSpark(); drawPerf(); updateExplain(st); syncKnobs();
+  $('#dsProg').style.width = A.ds ? (A.idx / A.ds.keys.length * 100) + '%' : '0';
+}
+function sizeCanvas(c, h) {
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth || 300;
+  c.width = w * dpr; c.height = h * dpr;
+  const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+  return { ctx, w, h };
+}
+let histMeta = null;
+function drawHist() {
+  const c = $('#hist'), { ctx, w, h } = sizeCanvas(c, 80);
+  const counts = ht.homeCounts(), B = counts.length;
+  const per = Math.max(1, Math.ceil(B / Math.floor(w / 3)));
+  const groups = []; for (let i = 0; i < B; i += per) { let s = 0; for (let j = i; j < Math.min(B, i + per); j++) s += counts[j]; groups.push(s); }
+  const ideal = ht.n / B * per, mx = Math.max(2, ideal * 1.6, ...groups);
+  const bw = w / groups.length, top = 12, base = h - 4, sc = (base - top) / mx;
+  const acc = css('--accent'), warn = css('--warn'), bad = css('--bad');
+  groups.forEach((v, i) => {
+    if (!v) return;
+    const sd = Math.sqrt(ideal);   // ~Poisson spread: only flag buckets chance alone wouldn't explain
+    ctx.fillStyle = v > ideal + 5 * sd + 2 ? bad : v > ideal + 3 * sd + 1 ? warn : acc;
+    ctx.globalAlpha = 0.75;
+    ctx.fillRect(i * bw + (bw > 4 ? 1 : 0), base - v * sc, Math.max(1, bw - (bw > 4 ? 2 : 0)), v * sc);
+  });
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = warn; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(0, base - ideal * sc); ctx.lineTo(w, base - ideal * sc); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = css('--muted'); ctx.font = '11px ' + css('--mono');
+  ctx.fillText(`max ${Math.max(0, ...groups)}${per > 1 ? ` per ${per} buckets` : ''}`, 2, 10);
+  ctx.textAlign = 'right'; ctx.fillText(`even spread ≈ ${ideal.toFixed(ideal < 10 ? 1 : 0)}`, w - 2, 10); ctx.textAlign = 'left';
+  histMeta = { per, bw, groups, B };
+}
+$('#hist').addEventListener('mousemove', ev => {
+  if (!histMeta) return;
+  const r = ev.target.getBoundingClientRect(), i = Math.floor((ev.clientX - r.left) / histMeta.bw);
+  if (i < 0 || i >= histMeta.groups.length) return;
+  const a = i * histMeta.per, b = Math.min(histMeta.B, a + histMeta.per) - 1;
+  ev.target.title = `${a === b ? 'bucket ' + a : `buckets ${a}–${b}`}: ${histMeta.groups[i]} key${histMeta.groups[i] === 1 ? '' : 's'}`;
+});
+function drawSpark() {
+  const c = $('#spark'), { ctx, w, h } = sizeCanvas(c, 34);
+  const xs = A.costs; if (!xs.length) return;
+  const mx = Math.max(4, ...xs), bw = w / 160;
+  ctx.fillStyle = css('--accent'); ctx.globalAlpha = 0.5;
+  xs.forEach((v, i) => { const bh = Math.max(1, v / mx * (h - 3)); ctx.fillRect(w - (xs.length - i) * bw, h - bh, Math.max(1, bw - 0.6), bh); });
+  ctx.globalAlpha = 1;
+  // running average across all inserts so far, drawn as the line
+  const avg = A.costSum / A.costN;
+  let run = A.costSum - xs.reduce((a, b) => a + b, 0), cnt = A.costN - xs.length;
+  ctx.strokeStyle = css('--warn'); ctx.lineWidth = 2; ctx.beginPath();
+  xs.forEach((v, i) => { run += v; cnt++; const y = h - (run / cnt) / mx * (h - 3); const x = w - (xs.length - i) * bw + bw / 2; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+  ctx.stroke();
+  c.title = `last insert cost ${xs[xs.length - 1]}, average ${avg.toFixed(2)} over ${A.costN} inserts`;
+}
+const PERF_COL = { chain: '#10b981', linear: '#ef4444', quadratic: '#f59e0b', double: '#3b82f6', robin: '#a855f7', cuckoo: '#ec4899' };
+function drawPerf() {
+  if (!$('#perfCard').open) return;
+  const c = $('#perf'), { ctx, w, h } = sizeCanvas(c, 210);
+  const mode = document.querySelector('input[name=pm]:checked').value;
+  const L = 30, R = 8, T = 8, Bm = 24, Y = 10;
+  const X = a => L + a * (w - L - R), Yp = p => h - Bm - (Math.min(p, Y) - 1) / (Y - 1) * (h - Bm - T);
+  ctx.strokeStyle = css('--line'); ctx.fillStyle = css('--muted'); ctx.font = '10px ' + css('--mono'); ctx.lineWidth = 1;
+  for (let p = 1; p <= Y; p += 1) { ctx.beginPath(); ctx.moveTo(L, Yp(p)); ctx.lineTo(w - R, Yp(p)); ctx.stroke(); if (p % 3 === 1) ctx.fillText(p, 6, Yp(p) + 3); }
+  for (let a = 0; a <= 1.001; a += 0.25) { ctx.fillText(a.toFixed(2), X(a) - 10, h - 8); }
+  ctx.fillText('α →', w - 32, h - Bm - 4);
+  for (const [st, th] of Object.entries(THEORY)) {
+    const f = th[mode]; ctx.strokeStyle = PERF_COL[st]; ctx.lineWidth = st === ht.strategy ? 2.5 : 1.2; ctx.globalAlpha = st === ht.strategy ? 1 : 0.55;
+    ctx.beginPath(); let first = true;
+    for (let a = 0; a < 0.995; a += 0.005) { const p = f(a); if (p > Y + 0.5) break; first ? ctx.moveTo(X(a), Yp(p)) : ctx.lineTo(X(a), Yp(p)); first = false; }
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  for (const [st, pts] of Object.entries(A.perf)) {
+    ctx.fillStyle = PERF_COL[st];
+    for (const p of pts) { const v = p[mode]; ctx.globalAlpha = st === ht.strategy ? 0.9 : 0.35; ctx.beginPath(); ctx.arc(X(Math.min(p.a, 1)), Yp(v), v > Y ? 3.5 : 2.5, 0, 7); ctx.fill(); }
+  }
+  ctx.globalAlpha = 1;
+  let lx = L + 6, ly = T + 10; ctx.font = '11px system-ui';
+  for (const st of ['chain', 'linear', 'quadratic', 'double', 'robin', 'cuckoo']) {
+    ctx.fillStyle = PERF_COL[st]; ctx.fillRect(lx, ly - 7, 8, 8); ctx.fillStyle = css('--ink');
+    const t = STRATEGIES[st].label.split(' ')[0]; ctx.fillText(t, lx + 11, ly); lx += ctx.measureText(t).width + 22;
+    if (lx > w - 70) { lx = L + 6; ly += 14; }
+  }
+}
+
+/* "What's going on?" live sentences that point at the screen */
+function updateExplain(st) {
+  const set = (k, v) => document.querySelectorAll(`[data-lv="${k}"]`).forEach(el => (el.innerHTML = v));
+  set('m', fmt(ht.bins));
+  set('bdayExp', Math.max(2, Math.round(Math.sqrt(Math.PI * ht.bins / 2))));
+  set('last', A.lastTrace ? `Right now: ${q(A.lastTrace.key)} → ${fmt(A.lastTrace.final)} → mod ${ht.bins} → ${A.lastTrace.final % ht.bins}.` : '');
+  set('bday', A.firstCollision ? `Your table: first collision at key #${A.firstCollision.n} with ${A.firstCollision.m} buckets.` : '');
+  let lg = '';
+  if (st.n) {
+    if (ht.strategy === 'chain') lg = st.longest > 1 ? `See bucket ${st.longestAt}? Its chain holds ${st.longest} keys, so finding the last one takes ${st.longest} steps.` : 'No chain is longer than 1 yet: every lookup is a single step.';
+    else lg = st.maxProbeKey ? `Right now the hardest key to find is ${q(st.maxProbeKey)}: ${st.maxProbe} probe${st.maxProbe > 1 ? 's' : ''}.` : '';
+  }
+  set('longest', lg);
+  set('alpha', `Now: α = ${st.alpha.toFixed(2)}, average ${st.avgS.toFixed(2)} probes per hit.`);
+}
+
+/* =========================================================
+   TEACHING MOMENTS (cards, shown when they happen)
+   ========================================================= */
+const PRIO = { flood: 10, 'flood-fixed': 10, broken: 9, full: 8, noslot: 8, cycle: 8, badhash: 7, pow2: 7, anagram: 7, cluster: 6, tomb: 6, repeat: 6, birthday: 5, resize: 5, nearfull: 5, tombpile: 4, cuckoo: 4, robin: 4, chainlong: 3 };
+function card(id, icon, html, actions = [], { once = true, hl = null } = {}) {
+  if (once && A.shown.has(id)) return false;
+  const pr = PRIO[id.split(':')[0]] || 5, now = performance.now();
+  if (A.bulk) { if (!A.pending || pr >= A.pending.pr) A.pending = { pr, args: [id, icon, html, actions, { once, hl }] }; return true; }
+  if (cardsEl.firstChild && pr < A.cardPrio && now - A.cardTime < 9000) return false;   // don't bury a more important card
+  A.shown.add(id); A.cardPrio = pr; A.cardTime = now;
+  const div = document.createElement('div');
+  div.className = 'tcard'; div.dataset.id = id;
+  div.innerHTML = `<div class="ico">${icon}</div><div class="body">${html}<div class="acts"></div></div><button class="x" aria-label="Dismiss">×</button>`;
+  const acts = div.querySelector('.acts');
+  for (const a of actions) { const b = document.createElement('button'); b.className = 'mini'; b.textContent = a.label; b.onclick = () => { div.remove(); a.fn(); }; acts.appendChild(b); }
+  div.querySelector('.x').onclick = () => div.remove();
+  cardsEl.innerHTML = ''; cardsEl.appendChild(div);
+  if (hl) setTimeout(() => pulse(hl), 60);
+  return true;
+}
+function teach(id, ctx = {}) {
+  const st = ht.strategy;
+  switch (id) {
+    case 'birthday': {
+      const { n, m } = A.firstCollision, exp = Math.round(Math.sqrt(Math.PI * m / 2));
+      card('birthday', '🎂', `<b>First collision after ${n} keys in ${m} buckets.</b> Most people expect it much later. On average it comes around key ${exp} (√(πm/2)): the <a href="https://en.wikipedia.org/wiki/Birthday_problem" target="_blank" rel="noopener">birthday paradox</a>.`, [], { hl: ctx.loc ? [ctx.loc] : null });
+      break;
+    }
+    case 'tomb':
+      card('tomb', '👻', `<b>See the ghost?</b> That's a tombstone: "something was here, keep looking". Why not just empty the slot?`,
+        [{ label: 'Try deleting without tombstones', fn: () => { setOpt('tombstones', false); say('Tombstones off. Now delete a key that has other keys after it in the same run.'); } }]);
+      break;
+    case 'broken':
+      card('broken', '💥', `<b>${q(ctx.key)} is still in the table</b>${ctx.count > 1 ? ` (and ${ctx.count - 1} more)` : ''}, but a lookup now stops at the gap you just made and gives up. Watch it fail. Tombstones exist to prevent exactly this.`,
+        [{ label: 'Fix: tombstones on + rebuild', fn: () => { setOpt('tombstones', true); rebuildTable({}, 'Rebuilt: every key is reachable again.'); } }], { once: false });
+      break;
+    case 'tombpile':
+      card('tombpile', '🪦', `<b>${ht.tombs} tombstones.</b> Lookups still have to walk past each one, so deleted keys keep costing time. Real tables clean up by rehashing.`,
+        [{ label: 'Clean up tombstones', fn: () => rebuildTable({}, 'Tombstones cleaned up: same keys, fresh table.') }]);
+      break;
+    case 'full':
+      card('full', '🧱', `<b>Table full.</b> With open addressing every key needs its own slot, so α can never pass 1. Probe counts were already exploding on the way here (see the stats).`,
+        [{ label: 'Turn on auto-resize', fn: () => setOpt('autoResize', true) }], { once: false });
+      break;
+    case 'noslot':
+      card('noslot', '🌀', `<b>Quadratic probing found no slot, even though ${ht.m - ht.n} are free.</b> Its growing jumps (+1, +3, +6, …) only visit every slot when m is a power of 2.`,
+        [{ label: 'Use a power of 2', fn: () => { let p = 1; while (p < ht.m) p *= 2; setM(p); } }]);
+      break;
+    case 'cycle':
+      card('cycle', '🔁', `<b>Eviction cycle.</b> Keys kept kicking each other back and forth until the insert gave up. Cuckoo hashing needs a load factor well below 0.5.`,
+        [{ label: 'Turn on auto-resize', fn: () => setOpt('autoResize', true) }]);
+      break;
+    case 'cuckoo':
+      card('cuckoo', '🐦', `<b>${q(ctx.k)} kicked out ${q(ctx.x)}</b>, which moved to its spot in the other table. The payoff: a lookup only ever checks 2 slots.`);
+      break;
+    case 'robin':
+      card('robin', '🏹', `<b>Robin Hood:</b> ${q(ctx.k)} was further from its home slot than ${q(ctx.x)}, so it took the slot and ${q(ctx.x)} moved on. Taking from the "rich" keeps every probe run short.`);
+      break;
+    case 'repeat':
+      card('repeat', '🔢', `<b>${q(ctx.k)} was already in the table</b>, so its count went up instead of adding a key. Keys are unique: that's why hash tables are the classic tool for counting words.`, [], { hl: [ctx.loc] });
+      break;
+    case 'resize':
+      card('resize', '📈', `<b>The table grew from ${ctx.from} to ${ctx.to}</b> and all ${ctx.moved} keys moved to new spots: see the spike in the insert-cost sparkline. Because the size doubles, spikes get rarer as they get bigger, and the average line stays flat.`);
+      break;
+    case 'chainlong':
+      card('chainlong', '🐍', `<b>α = ${ctx.alpha.toFixed(1)}:</b> chains now average ${ctx.alpha.toFixed(1)} keys, and lookups slow down with them. Real tables grow before this happens.`,
+        [{ label: 'Turn on auto-resize', fn: () => setOpt('autoResize', true) }]);
+      break;
+    case 'nearfull':
+      card('nearfull', '🐢', `<b>That insert took ${ctx.probes} probes.</b> As α gets close to 1, free slots get rare and the search for one gets dramatically longer.`, [], { hl: ctx.path });
+      break;
+  }
+}
+function teachAfterInsert(key, res) {
+  if (HashTable.failed(res)) { teach(res.status === 'cycle' ? 'cycle' : res.status); if (A.playing) pause(); return; }
+  if (res.status === 'updated') { teach('repeat', { k: key, loc: res.loc }); return; }
+  if (res.resized) teach('resize', res.resized);
+  if (ht.strategy === 'cuckoo' && res.moves.length > 1) teach('cuckoo', { k: res.moves[0].k, x: res.moves[0].evicted });
+  if (ht.strategy === 'robin') { const sw = res.moves.find(m => m.evicted); if (sw) teach('robin', { k: sw.k, x: sw.evicted }); }
+  const n = ht.n, B = ht.bins;
+  if (ht.isOA && ht.strategy !== 'cuckoo' && n / ht.capacity >= 0.85 && res.probes >= 8) teach('nearfull', res);
+  if (!ht.isOA && !ht.autoResize && n / B >= 2) teach('chainlong', { alpha: n / B });
+  // spread checks (cheap: one pass over the keys)
+  if (n < 12) {
+    if (S.hash === 'sum') anagramCheck(key);
+    return;
+  }
+  const counts = ht.homeCounts(); let mx = 0, at = 0;
+  counts.forEach((c, i) => { if (c > mx) { mx = c; at = i; } });
+  const ideal = n / B;
+  const hlBucket = ht.strategy === 'chain' ? [{ s: at, i: -1 }] : null;
+  if (S.hash === 'poly32' && isPow2(B) && B >= 16 && mx >= Math.max(5, 4 * ideal)) {
+    const suf = key.slice(-2);
+    card('pow2', '🔍', `<b>With h = h×32 + code and m = ${B}, h mod ${B} depends only on the last two characters</b>, and these keys all end in ${q(suf)}. A prime m makes every character count.`,
+      [{ label: 'Use a prime m', fn: () => setM(nextPrime(B - 2)) }], { hl: hlBucket });
+    return;
+  }
+  if (mx === n && n >= 30 && S.hash !== 'seeded') {
+    if (card('flood', '🌊', `<b>All ${n} keys landed in bucket ${at}.</b> Every lookup now walks one long list. An attacker who knows your hash function can send keys like this on purpose (hash flooding) and grind a server to a halt.`,
+      [{ label: 'Switch to the seeded hash', fn: () => { A.floodSeen = true; setOpt('hash', 'seeded'); } }], { hl: hlBucket })) A.floodSeen = true;
+    return;
+  }
+  if (['first', 'length', 'sum', 'poly32'].includes(S.hash) && mx >= Math.max(5, 3 * ideal + 2)) {
+    let extra = '';
+    if (S.hash === 'first') {
+      const fl = {}; for (const e of ht.entries()) { const c = e.k[0]; fl[c] = (fl[c] || 0) + 1; }
+      const top = Object.entries(fl).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c, k]) => `${k} start with ${q(c)}`).join(', ');
+      extra = ` ${top}.`;
+    } else if (S.hash === 'length') extra = ' Keys of the same length all get the same hash.';
+    else if (S.hash === 'sum') extra = ' Similar strings have similar sums, so they bunch up.';
+    card('badhash:' + S.hash + ':' + (A.ds ? A.ds.id : ''), '📊', `<b>Bucket ${at} holds ${mx} keys; an even spread would be about ${ideal.toFixed(1)}.</b>${extra} Look at the spikes in the histogram: a good hash spreads keys evenly.`,
+      [{ label: 'Try FNV-1a', fn: () => setOpt('hash', 'fnv1a') }], { hl: hlBucket });
+  }
+  if (S.hash === 'sum') anagramCheck(key);
+  if (ht.strategy === 'linear' && ht.slots) {
+    const R = ht.runs(); const big = Math.max(0, ...R.lens);
+    if (big >= Math.max(6, Math.ceil(ht.m * 0.25)) && big < ht.m) {
+      const ri = R.lens.indexOf(big), start = R.starts[ri];
+      const locs = Array.from({ length: big }, (_, i) => ({ s: (start + i) % ht.m }));
+      card('cluster', '🧲', `<b>See that run of ${big}?</b> With linear probing, a key that lands anywhere in a run gets added to its end, so long runs grow even faster and merge. That's primary clustering.`,
+        [{ label: 'Compare with double hashing', fn: () => setOpt('strategy', 'double') }], { hl: V.mode === 'svg' ? locs : null });
+    }
+  }
+}
+function anagramCheck(key) {
+  const sorted = s => [...s].sort().join('');
+  const h = hashKey('sum', key, 0), sk = sorted(key);
+  for (const e of ht.entries()) if (e.k !== key && e.h === h && sorted(e.k) === sk) {
+    const r = ht.lookup(key);
+    card('anagram', '🔀', `<b>${q(key)} landed with ${q(e.k)}:</b> same letters, so the same sum. The sum-of-codes hash can't tell the order of letters apart.`, [{ label: 'Try djb2 (order matters)', fn: () => setOpt('hash', 'djb2') }], { hl: r.found ? [r.loc] : null });
+    return;
+  }
+}
+
+/* =========================================================
+   KNOBS
+   ========================================================= */
+const hashSel = $('#hashSel'), stratSel = $('#stratSel');
+hashSel.innerHTML = HASH_ORDER.map((h, i) => `<option value="${h}">${['😱', '😱', '😬', '🤨', '🙂', '😀', '🛡️'][i]} ${HASHES[h].label}</option>`).join('');
+stratSel.innerHTML = Object.entries(STRATEGIES).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('');
+
+function syncKnobs() {
+  hashSel.value = S.hash; stratSel.value = S.strategy;
+  $('#hashFormula').textContent = HASHES[S.hash].formula;
+  $('#seedRow').hidden = S.hash !== 'seeded';
+  $('#seed').value = S.seed; $('#seedVal').textContent = S.seed;
+  const ms = $('#mSlider'); ms.max = Math.max(128, ht.m); ms.value = ht.m;
+  $('#mVal').textContent = ht.m;
+  $('#mTag').textContent = isPrime(ht.m) ? 'm is prime' : isPow2(ht.m) ? 'm is a power of 2' : '';
+  $('#tombRow').style.display = ht.usesTombs ? '' : 'none';
+  $('#tombChk').checked = S.tombstones;
+  $('#autoChk').checked = S.autoResize;
+  $('#thSlider').value = S.threshold; $('#thVal').textContent = S.threshold.toFixed(2);
+}
+function rebuildTable(cfg, note) {
+  const before = ht.m;
+  const r = ht.rebuild(cfg);
+  S.m = ht.m; S.hash = ht.hashName; S.seed = ht.seed; S.strategy = ht.strategy;
+  computeLost();
+  A.trackBirthday = ht.n === 0;
+  if (ht.n === 0) A.firstCollision = null;
+  setHL(null);
+  render();
+  refreshStats();
+  let s = note || '';
+  if (r.grew) s += ` m grew to ${ht.m} so every key fits.`;
+  else if (!note && ht.n) s = `Rehashed all ${ht.n} keys${before !== ht.m ? ` into ${ht.m} slots` : ''}.`;
+  if (s) say(s.trim());
+  saveURL();
+  if (S.hash === 'seeded' && A.floodSeen && ht.n >= 30) {
+    const c = ht.homeCounts();
+    card('flood-fixed', '🛡️', `<b>Same keys, now spread out</b> (fullest bucket: ${Math.max(...c)}). Without the secret seed an attacker can't predict where keys land. That's why Python, Ruby, Rust and others randomize string hashing per process.`);
+  }
+}
+function setOpt(k, v) {
+  S[k] = v;
+  if (k === 'tombstones') { ht.tombstones = v; syncKnobs(); saveURL(); return; }
+  if (k === 'autoResize') { ht.autoResize = v; refreshStats(); saveURL(); if (v) say(`Auto-resize on: the table grows once α passes ${S.threshold}.`); return; }
+  if (k === 'threshold') { ht.threshold = v; refreshStats(); saveURL(); return; }
+  if (k === 'hash' || k === 'seed') { A.perf = {}; return rebuildTable({ hash: S.hash, seed: S.seed }, k === 'hash' ? `Switched to ${HASHES[S.hash].label}. Every key rehashed.` : null); }
+  if (k === 'strategy') return rebuildTable({ strategy: v }, `${STRATEGIES[v].label}: every key re-inserted.`);
+}
+function setM(m) { m = clamp(m | 0, 1, 1 << 16); S.m = m; rebuildTable({ m }); }
+
+hashSel.onchange = () => setOpt('hash', hashSel.value);
+stratSel.onchange = () => setOpt('strategy', stratSel.value);
+let seedT = 0;
+$('#seed').oninput = e => { $('#seedVal').textContent = e.target.value; clearTimeout(seedT); seedT = setTimeout(() => setOpt('seed', +e.target.value), 120); };
+$('#seedDice').onclick = () => setOpt('seed', Math.floor(Math.random() * 1000));
+let mT = 0;
+$('#mSlider').oninput = e => { $('#mVal').textContent = e.target.value; clearTimeout(mT); mT = setTimeout(() => setM(+e.target.value), 90); };
+$('#mPrime').onclick = () => setM(isPrime(ht.m) ? ht.m : (ht.m - prevPrime(ht.m) <= nextPrime(ht.m) - ht.m ? prevPrime(ht.m) : nextPrime(ht.m)));
+$('#mPow2').onclick = () => setM(nearestPow2(ht.m));
+$('#tombChk').onchange = e => setOpt('tombstones', e.target.checked);
+$('#cleanBtn').onclick = () => rebuildTable({}, 'Tombstones cleaned up: same keys, fresh table.');
+$('#autoChk').onchange = e => setOpt('autoResize', e.target.checked);
+$('#thSlider').oninput = e => { $('#thVal').textContent = (+e.target.value).toFixed(2); setOpt('threshold', +e.target.value); };
+
+/* =========================================================
+   DATASETS + PLAYER
+   ========================================================= */
+const dsSel = $('#dsSel');
+function fillDsSel() {
+  const cats = [...new Set(DATASETS.map(d => d.category))];
+  dsSel.innerHTML = '<option value="">Pick a dataset…</option>' + cats.map(c => `<optgroup label="${esc(c)}">${DATASETS.filter(d => d.category === c).map(d => `<option value="${d.id}">${esc(d.name)} (${d.keys.length})</option>`).join('')}</optgroup>`).join('');
+}
+fillDsSel();
+const SPEEDS = [0.5, 1, 2, 4, 8, 15, 30, 60, 120, 300, 1000];
+const playSpeed = () => SPEEDS[+$('#speed').value];
+function showSpeed() { const v = playSpeed(); $('#speedVal').textContent = v < 1 ? '1 per 2s' : v + '/s'; }
+$('#speed').oninput = showSpeed; showSpeed();
+
+function clearTable(note) {
+  pause();
+  A.queue.length = 0; epoch++;
+  ht = new HashTable({ ...S });
+  A.costs = []; A.costSum = 0; A.costN = 0; A.firstCollision = null; A.trackBirthday = true; A.lost.clear(); A.perf = {};
+  A.idx = 0;
+  cardsEl.innerHTML = '';
+  setHL(null); render(); refreshStats(); saveURL();
+  if (note !== undefined) say(note);
+}
+function loadDataset(id) {
+  const d = dsById(id); if (!d) return;
+  A.ds = d;
+  const sg = d.suggest || {};
+  Object.assign(S, { hash: sg.hash || S.hash, m: sg.m || S.m, strategy: sg.strategy || S.strategy, autoResize: !!sg.autoResize });
+  clearTable(`Loaded <b>${esc(d.name)}</b> with suggested settings: ${HASHES[S.hash].label} · m = ${S.m} · ${STRATEGIES[S.strategy].label.toLowerCase()}${S.autoResize ? ' · auto-resize' : ''}. Press ▶ Play.`);
+  pipeEl.innerHTML = '';
+  $('#dsLesson').textContent = d.lesson || '';
+  dsSel.value = id;
+  syncKnobs();
+}
+dsSel.onchange = () => { if (dsSel.value) loadDataset(dsSel.value); };
+
+let rafId = 0, lastT = 0, acc = 0;
+function play() {
+  if (!A.ds) { loadDataset('fruits'); }
+  if (A.idx >= A.ds.keys.length) { clearTable(); }
+  A.playing = true; $('#playBtn').textContent = '❚❚ Pause';
+  lastT = performance.now(); acc = 1;
+  rafId = requestAnimationFrame(tick);
+}
+function pause() { A.playing = false; $('#playBtn').textContent = '▶ Play'; cancelAnimationFrame(rafId); refreshStats(); }
+function tick(t) {
+  if (!A.playing) return;
+  const sp = playSpeed(), keys = A.ds.keys;
+  if (A.idx >= keys.length && !A.busy) { pause(); say(`Done: all ${keys.length} keys from <b>${esc(A.ds.name)}</b> inserted.`); return; }
+  if (sp <= 2) {                         // slow: full animation per key
+    if (!A.busy && !A.queue.length && A.idx < keys.length) {
+      const k = keys[A.idx++];
+      enqueue(async () => { await doInsert(k); await sleep(Math.max(0, 1000 / sp - 1200)); });
+    }
+  } else {                               // fast: batch per frame
+    acc += (t - lastT) * sp / 1000;
+    let n = Math.min(Math.floor(acc), 250); acc -= n;
+    if (n > 0 && !A.busy) {
+      let last = null;
+      for (; n > 0 && A.idx < keys.length && A.playing; n--) last = keys[A.idx++], fastInsert(last);
+      if (last !== null) { if (sp <= 15) showPipe(last); else if (Math.random() < 0.2) showPipe(last); render(); }
+    }
+  }
+  lastT = t;
+  rafId = requestAnimationFrame(tick);
+}
+$('#playBtn').onclick = () => (A.playing ? pause() : play());
+$('#stepBtn').onclick = () => { if (!A.ds) loadDataset('fruits'); if (A.idx < A.ds.keys.length) queueInsert(A.ds.keys[A.idx++]); };
+$('#allBtn').onclick = () => {
+  if (!A.ds) loadDataset('fruits');
+  pause();
+  const keys = A.ds.keys; let last = null;
+  A.bulk = true; A.pending = null;           // collect teaching cards; show only the most important one at the end
+  while (A.idx < keys.length) { last = keys[A.idx++]; const r = fastInsert(last); if (HashTable.failed(r) && !ht.autoResize) break; }
+  if (last) { showPipe(last); teachAfterInsert(last, { status: 'new', moves: [], probes: 0, path: [] }); }
+  A.bulk = false;
+  if (A.pending) { A.shown.delete(A.pending.args[0]); card(...A.pending.args); A.pending = null; }
+  render(); refreshStats();
+};
+$('#clearBtn').onclick = () => clearTable('Table cleared.');
+$('#customBtn').onclick = () => {
+  const keys = [...new Set($('#customTa').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean))];
+  if (!keys.length) return;
+  let d = dsById('custom');
+  if (!d) { d = { id: 'custom', name: 'Your keys', category: 'Yours', keys: [], suggest: { hash: S.hash, m: S.m, strategy: S.strategy, autoResize: S.autoResize }, lesson: 'Your own list.' }; DATASETS.push(d); }
+  d.keys = keys; d.suggest = { hash: S.hash, m: S.m, strategy: S.strategy, autoResize: S.autoResize };
+  fillDsSel(); loadDataset('custom');
+};
+
+/* =========================================================
+   INPUT
+   ========================================================= */
+keyIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const k = keyIn.value.trim(); if (k) { queueInsert(k); keyIn.value = ''; } } });
+$('#insBtn').onclick = () => { const k = keyIn.value.trim(); if (k) { queueInsert(k); keyIn.value = ''; } keyIn.focus(); };
+$('#lookBtn').onclick = () => { const k = keyIn.value.trim(); if (k) queueLookup(k); };
+$('#delBtn').onclick = () => { const k = keyIn.value.trim(); if (k) { queueDelete(k); } };
+document.querySelectorAll('input[name=pm]').forEach(r => (r.onchange = drawPerf));
+$('#perfCard').addEventListener('toggle', drawPerf);
+
+/* ---------- theme ---------- */
+const THEMES = ['auto', 'light', 'dark'];
+function applyTheme(t) {
+  if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = t;
+  const ic = { auto: '<circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 2a7 7 0 0 1 0 14z" fill="currentColor"/>',
+    light: '<circle cx="9" cy="9" r="3.5" fill="currentColor"/><g stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 1.5v2M9 14.5v2M1.5 9h2M14.5 9h2M3.7 3.7l1.4 1.4M12.9 12.9l1.4 1.4M3.7 14.3l1.4-1.4M12.9 5.1l1.4-1.4"/></g>',
+    dark: '<path d="M14.5 11.5A6.5 6.5 0 0 1 6.5 3.5a6.5 6.5 0 1 0 8 8z" fill="currentColor"/>' }[t];
+  $('#themeBtn').innerHTML = `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">${ic}</svg>`;
+  $('#themeBtn').title = 'Theme: ' + t;
+  try { localStorage.setItem('hte-theme', t); } catch (e) { }
+  if (V.mode) { render(); refreshStats(); }
+}
+$('#themeBtn').onclick = () => { let t = 'auto'; try { t = localStorage.getItem('hte-theme') || 'auto'; } catch (e) { } applyTheme(THEMES[(THEMES.indexOf(t) + 1) % 3]); };
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (V.mode) { render(); refreshStats(); } });
+
+/* ---------- URL state (for sharing) ---------- */
+let urlT = 0;
+function saveURL() {
+  clearTimeout(urlT);
+  urlT = setTimeout(() => {
+    const p = new URLSearchParams({ h: S.hash, s: S.strategy, m: ht.m, seed: S.seed, r: S.autoResize ? 1 : 0, t: S.threshold, tb: S.tombstones ? 1 : 0 });
+    const keys = ht.entries();
+    if (A.ds && A.ds.id !== 'custom' && A.idx > 0) {
+      const seen = new Set(), uniq = [];
+      for (const k of A.ds.keys.slice(0, A.idx)) if (!seen.has(k)) { seen.add(k); uniq.push(k); }
+      if (uniq.length === keys.length && uniq.every((k, i) => keys[i].k === k)) { p.set('ds', A.ds.id); p.set('n', A.idx); }
+    }
+    if (!p.has('ds') && keys.length) {
+      const list = keys.map(e => e.v > 1 ? `${e.k}\u0001${e.v}` : e.k).join('\n');
+      if (list.length < 3000) p.set('k', list);
+    } else if (!p.has('ds') && A.ds) p.set('d', A.ds.id);
+    history.replaceState(null, '', '#' + p.toString());
+  }, 300);
+}
+function loadURL() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (!p.has('h')) return false;
+  if (HASHES[p.get('h')]) S.hash = p.get('h');
+  if (STRATEGIES[p.get('s')]) S.strategy = p.get('s');
+  S.m = clamp(+p.get('m') || 11, 1, 1 << 16); S.seed = +p.get('seed') || 0;
+  S.autoResize = p.get('r') === '1'; S.threshold = clamp(+p.get('t') || 0.75, 0.3, 1); S.tombstones = p.get('tb') !== '0';
+  ht = new HashTable({ ...S });
+  const ds = p.get('ds') || p.get('d');
+  if (ds && dsById(ds)) { A.ds = dsById(ds); dsSel.value = ds; $('#dsLesson').textContent = A.ds.lesson; }
+  if (p.get('ds') && A.ds) { const n = clamp(+p.get('n') || 0, 0, A.ds.keys.length); while (A.idx < n) ht.put(A.ds.keys[A.idx++]); }
+  else if (p.get('k')) for (const line of p.get('k').split('\n')) { const [k, v] = line.split('\u0001'); for (let i = 0; i < (+v || 1); i++) ht.put(k); }
+  S.m = ht.m;
+  A.trackBirthday = ht.n === 0;
+  return true;
+}
+$('#shareBtn').onclick = async () => {
+  saveURL(); await sleep(350);
+  try { await navigator.clipboard.writeText(location.href); $('#shareBtn').textContent = 'Copied!'; }
+  catch (e) { $('#shareBtn').textContent = 'Link is in the address bar'; }
+  setTimeout(() => ($('#shareBtn').textContent = 'Copy link'), 1600);
+};
+
+/* ---------- resize ---------- */
+let rzT = 0, lastW = 0;
+new ResizeObserver(() => { const w = viewEl.clientWidth; if (Math.abs(w - lastW) < 2) return; lastW = w; clearTimeout(rzT); rzT = setTimeout(() => { render(); refreshStats(); }, 80); }).observe(viewEl);
+
+/* =========================================================
+   DEBUG (?debug): fuzz against a reference Map
+   ========================================================= */
+function selfTests() {
+  const out = []; let fails = 0;
+  const ok = (c, m) => { if (!c) { fails++; out.push('FAIL ' + m); } };
+  // 1. random inserts/deletes/lookups vs Map, every strategy
+  for (const st of Object.keys(STRATEGIES)) for (const hash of ['fnv1a', 'first', 'djb2']) for (let seed = 1; seed <= 4; seed++) {
+    let s = seed * 7919; const rnd = () => (s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296;
+    const t = new HashTable({ strategy: st, m: 7, hash, autoResize: true, seed: 5 }), ref = new Map();
+    const U = Array.from({ length: 50 }, (_, i) => 'k' + i);
+    for (let i = 0; i < 2500; i++) {
+      const k = U[Math.floor(rnd() * U.length)], r = rnd();
+      if (r < 0.5) { const x = t.put(k); ok(!HashTable.failed(x), `${st}/${hash} insert failed`); ref.set(k, (ref.get(k) || 0) + 1); }
+      else if (r < 0.75) { ok(t.remove(k).removed === ref.has(k), `${st}/${hash} remove ${k}`); ref.delete(k); }
+      else { const x = t.lookup(k); ok(x.found === ref.has(k) && (!x.found || x.entry.v === ref.get(k)), `${st}/${hash} lookup ${k}`); }
+    }
+    const got = new Map(t.entries().map(e => [e.k, e.v]));
+    ok(got.size === ref.size && [...ref].every(([k, v]) => got.get(k) === v), `${st}/${hash} final contents`);
+  }
+  out.push(`fuzz: ${Object.keys(STRATEGIES).length} strategies × 3 hashes × 4 seeds × 2500 ops`);
+  // 2. tombstones
+  for (const st of ['linear', 'quadratic', 'double']) {
+    const t = new HashTable({ strategy: st, m: 11, hash: 'first' });
+    ['a1', 'a2', 'a3', 'a4', 'a5'].forEach(k => t.insert(k)); t.remove('a1'); t.remove('a2');
+    ok(['a3', 'a4', 'a5'].every(k => t.lookup(k).found), st + ' lookups past tombstones');
+  }
+  out.push('tombstones: keys past deleted slots still found');
+  // 3. adversarial
+  const adv = GENERATORS['djb2-collisions']();
+  const t1 = new HashTable({ strategy: 'chain', m: 31, hash: 'djb2' }); adv.forEach(k => t1.insert(k));
+  const t2 = new HashTable({ strategy: 'chain', m: 31, hash: 'seeded', seed: 777 }); adv.forEach(k => t2.insert(k));
+  ok(Math.max(...t1.homeCounts()) === adv.length, 'adversarial: one bucket with djb2');
+  out.push(`adversarial: djb2 fullest bucket ${Math.max(...t1.homeCounts())}/${adv.length}, seeded fullest ${Math.max(...t2.homeCounts())} (ideal ${(adv.length / 31).toFixed(1)})`);
+  // 4. theory
+  out.push('theory (α=0.7, m=2003, FNV-1a): measured / theory');
+  for (const st of Object.keys(THEORY)) {
+    const t = new HashTable({ strategy: st, m: 2003, hash: 'fnv1a' });
+    for (let i = 0; i < 1402; i++) t.insert('w' + i * 2654435761);
+    const s = t.stats(), th = THEORY[st];
+    out.push(`  ${st.padEnd(10)} hit ${s.avgS.toFixed(2)} / ${th.S(0.7).toFixed(2)}   miss ${s.avgU.toFixed(2)} / ${th.U(0.7).toFixed(2)}`);
+    ok(Math.abs(s.avgS - th.S(0.7)) / th.S(0.7) < 0.2, st + ' theory hit');
+  }
+  out.unshift(fails ? `${fails} FAILURES` : 'ALL PASS');
+  return out.join('\n');
+}
+if (DEBUG) { $('#debug').hidden = false; $('#fuzzBtn').onclick = () => { $('#debugOut').textContent = 'running…'; setTimeout(() => ($('#debugOut').textContent = selfTests()), 30); }; }
+window.__hte = { get ht() { return ht; }, selfTests, A, S };
+
+/* =========================================================
+   START: a small table with a few keys already in it
+   ========================================================= */
+(function start() {
+  let t = 'auto'; try { t = localStorage.getItem('hte-theme') || 'auto'; } catch (e) { }
+  applyTheme(t);
+  if (!loadURL()) {
+    for (const k of ['apple', 'banana', 'cherry', 'kiwi', 'mango']) {
+      const r = ht.put(k); recordCost(r.probes);
+      if (r.collided && !A.firstCollision) A.firstCollision = { n: ht.n, m: ht.bins };
+    }
+    showPipe('mango');
+    say('A few fruits are already in. Add your own: type a word above and press Enter.');
+  }
+  syncKnobs();
+  render(ht.snapshot(), { instant: true });
+  refreshStats();
+  keyIn.focus({ preventScroll: true });
+})();
+
+</script>
+</body>
+</html>
