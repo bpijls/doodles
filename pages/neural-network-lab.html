@@ -78,6 +78,23 @@
   .quant .qread{font-family:var(--mono);font-size:12.5px;color:var(--muted);white-space:nowrap;}
   .quant .qread b{color:var(--ink);}
 
+  .title-row{display:flex;align-items:center;gap:10px;flex-basis:100%;flex-wrap:wrap;}
+  .info{position:relative;display:inline-flex;vertical-align:middle;}
+  .info>button.i{width:20px;height:20px;border-radius:50%;border:1px solid var(--line);
+         background:var(--panel-2);color:var(--muted);font:600 12px/1 var(--mono);cursor:pointer;
+         display:inline-flex;align-items:center;justify-content:center;padding:0;font-style:italic;}
+  .info>button.i:hover{color:var(--ink);border-color:#c4ccdc;}
+  .info>button.i:focus-visible{outline:2px solid var(--neg);outline-offset:2px;}
+  .info>.pop{position:absolute;z-index:30;top:calc(100% + 8px);left:0;width:min(92vw,440px);
+         background:var(--panel);border:1px solid var(--line);border-radius:12px;
+         box-shadow:0 14px 34px rgba(20,30,60,.14);padding:14px 16px;font-size:13.5px;
+         color:#39425a;line-height:1.5;display:none;}
+  .info[data-open="true"]>.pop{display:block;}
+  .info>.pop b{color:var(--ink);}
+  .info>.pop code{font-family:var(--mono);background:var(--panel-2);padding:1px 6px;border-radius:5px;font-size:12.5px;}
+  .info>.pop ul{margin:8px 0 0;padding-left:18px;}
+  .info>.pop li{margin:5px 0;}
+
   @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;}}
   .wire{transition:stroke-width .12s, stroke-opacity .12s, stroke .12s;pointer-events:none;}
   .node{transition:fill .2s;}
@@ -88,11 +105,28 @@
 <div class="wrap">
   <header>
     <div style="flex-basis:100%"><span class="eyebrow">Signal Lab</span></div>
-    <h1>A neural network you tune by hand</h1>
-    <p>Two 2-bit numbers go in on the left, flow through two hidden layers, and come out as four
-       bits on the right. The <b>answer</b> column shows what's correct, so you can see the gap.
-       Edit the network directly: <b>drag a wire</b> up or down to change its weight, <b>drag a
-       node</b> to change its bias, and <b>click an input</b> to flip its bit. Or let it train itself.</p>
+    <div class="title-row">
+      <h1>A neural network you tune by hand</h1>
+      <span class="info">
+        <button class="i" aria-expanded="false" aria-label="About this lab">i</button>
+        <div class="pop" role="region" aria-label="About this lab">
+          <b>What this is.</b> Two 2-bit numbers go in on the left and flow through two hidden layers
+          to four output bits on the right; the <b>answer</b> column shows what's correct. It's a real
+          4 → 4 → 4 → 4 network with <code>tanh</code> hidden units and a <code>sigmoid</code> output —
+          a bit reads as 1 once its output passes 0.5. Each operation keeps its own weights.
+          <b>Play:</b> drag a wire to set its weight, drag a node for its bias, click an input to flip
+          its bit, or press Train.
+          <ul>
+            <li><b>Addition</b> you can reach by hand — nudge the output-bit wires and biases until the
+                answer chips turn green.</li>
+            <li><b>Multiply / divide</b> are nonlinear: the net can still learn them to 100% (only 16
+                cases), but you won't find the weights by hand — that's what Train is for.</li>
+            <li>Train addition, then switch operation: the same wires fail the new task. Each needs its
+                own shape.</li>
+          </ul>
+        </div>
+      </span>
+    </div>
   </header>
 
   <div class="bar">
@@ -126,28 +160,19 @@
 
   <div class="quant">
     <span class="qlabel">Weight compression</span>
+    <span class="info">
+      <button class="i" aria-expanded="false" aria-label="About weight compression">i</button>
+      <div class="pop" role="region" aria-label="About weight compression">
+        <b>Compression</b> rounds every weight onto a coarse grid. Slide it down and the wires snap to
+        fewer thicknesses while accuracy falls. Training stays full-precision; the slider squeezes the
+        result afterward — so at low bit-widths, nudging a wire may do nothing until it jumps to the
+        next level.
+      </div>
+    </span>
     <input type="range" id="q" min="1" max="9" step="1" value="9" aria-label="Weight precision in bits">
     <span class="qread" id="qread"><b>full precision</b> — no compression</span>
   </div>
 
-  <div class="note">
-    <b>What you're seeing.</b> A real multilayer network (4 → 4 → 4 → 4) with <code>tanh</code> hidden
-    units and a <code>sigmoid</code> output; a bit reads as 1 once its output passes 0.5. Each operation
-    keeps its own weights, so training one doesn't disturb the others.
-    <ul>
-      <li><b>Addition</b> is the one you can realistically reach by hand — drag the output-bit wires
-          and biases until the answer chips turn green.</li>
-      <li><b>Multiplication and division</b> are nonlinear. The network <i>can</i> learn them to 100%
-          (only 16 cases to fit), but you'll almost never find the weights by hand — that's what
-          <b>Train</b> is for. One press gets most of the way; press again to converge.</li>
-      <li>Train addition to 100%, then switch operation: the wires that solved <code>+</code> are
-          useless for <code>&times;</code>. Each task needs its own shape.</li>
-      <li><b>Compression</b> rounds every weight to a coarse grid. Slide it down and watch the wires
-          snap to fewer thicknesses while accuracy falls. Training still runs in full precision; the
-          slider squeezes the result afterward — so at low bit-widths, nudging a wire may do nothing
-          until it jumps to the next level.</li>
-    </ul>
-  </div>
 </div>
 
 <script>
@@ -389,6 +414,22 @@
   q.addEventListener("input",setQuant);
 
   buildDiagram();setQuant();
+})();
+</script>
+<script>
+(function(){
+  var infos=[].slice.call(document.querySelectorAll('.info'));
+  function closeAll(except){infos.forEach(function(i){if(i!==except){i.dataset.open="false";
+    i.querySelector('.i').setAttribute('aria-expanded','false');}});}
+  infos.forEach(function(info){
+    var btn=info.querySelector('.i'), pop=info.querySelector('.pop');
+    btn.addEventListener('click',function(e){e.stopPropagation();
+      var open=info.dataset.open==="true"; closeAll(info);
+      info.dataset.open=open?"false":"true"; btn.setAttribute('aria-expanded',open?"false":"true");});
+    if(pop) pop.addEventListener('click',function(e){e.stopPropagation();});
+  });
+  document.addEventListener('click',function(){closeAll(null);});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeAll(null);});
 })();
 </script>
 </body>
