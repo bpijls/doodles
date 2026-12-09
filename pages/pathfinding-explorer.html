@@ -546,6 +546,7 @@ function bindPointer(panel){
   const cv=panel.cv;let mode=null,paintVal=0,last=-1,changed=false,lp=null,downXY=null;
   const startDrag=which=>{mode=which;cv.style.cursor='grabbing';if(navigator.vibrate)try{navigator.vibrate(12)}catch(e){}};
   cv.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='mouse'&&e.button!==0)return; // left button only
     const i=cellAt(panel,e);if(i<0)return;cv.setPointerCapture(e.pointerId);App.focus=App.panels.indexOf(panel);hideTip();
     const W=App.world,which=i===W.start?'start':i===W.goal?'goal':null;downXY=[e.clientX,e.clientY];changed=false;
     if(which){if(e.pointerType==='touch'){mode='wait';lp=setTimeout(()=>startDrag(which),350)}else startDrag(which);return}
@@ -554,6 +555,7 @@ function bindPointer(panel){
   });
   cv.addEventListener('pointermove',e=>{
     const i=cellAt(panel,e);
+    if(mode&&e.pointerType!=='touch'&&e.buttons===0)end(); // missed the release: stop, never paint on hover
     if(!mode){if(e.pointerType!=='touch')setHover(panel,i,e);return}
     if(mode==='wait'){if(Math.hypot(e.clientX-downXY[0],e.clientY-downXY[1])>10){clearTimeout(lp);mode=null}return}
     if(i<0)return;
@@ -562,8 +564,9 @@ function bindPointer(panel){
     if(i!==W[key]&&i!==other&&W.cells[i]!==T.WALL){W[key]=i;changed=true;recomputeInstant()}
     setHover(panel,i,e,true);
   });
-  const end=()=>{clearTimeout(lp);if(changed){App.edited=true;saveHash();lessons();updateMapSel()}mode=null;changed=false;cv.style.cursor=''};
-  cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+  function end(){clearTimeout(lp);const was=changed;mode=null;changed=false;cv.style.cursor='';if(was){App.edited=true;saveHash();lessons();updateMapSel()}}
+  cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);cv.addEventListener('lostpointercapture',()=>{if(mode)end()});
+  addEventListener('pointerup',()=>{if(mode)end()});addEventListener('blur',()=>{if(mode)end()});
   cv.addEventListener('pointerleave',e=>{if(!mode){App.hover=null;hideTip();App.dirty=true}});
   cv.addEventListener('contextmenu',e=>e.preventDefault());
 }
