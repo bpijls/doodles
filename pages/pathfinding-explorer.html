@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pathfinding Explorer</title>
+<meta name="keywords" content="algorithms, pathfinding, graphs, A*, Dijkstra, education">
+<meta name="description" content="Draw a world and watch BFS, Dijkstra, Greedy and A* find a way through it.">
+<style>
+:root{
+  --bg:#f5f4f0; --panel:#ffffff; --ink:#1c1f25; --muted:#6b7079; --line:#e2e0da; --accent:#0072B2; --chip:#eeece6;
+  --ok:#00855f; --bad:#c2410c; --shadow:0 1px 2px rgba(0,0,0,.06),0 4px 16px rgba(0,0,0,.06);
+}
+[data-theme=dark]{
+  --bg:#14161b; --panel:#1d2027; --ink:#e7e9ee; --muted:#9aa1ad; --line:#2e323b; --accent:#56B4E9; --chip:#272b33;
+  --ok:#3fcf9a; --bad:#f08a4b; --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 16px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,select,input{font:inherit;color:inherit}
+header{display:flex;align-items:center;gap:14px;padding:10px 16px 4px;flex-wrap:wrap}
+header h1{font-size:17px;margin:0;font-weight:650;letter-spacing:-.01em}
+#prompt{color:var(--muted);font-size:14px}
+header .sp{flex:1}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:6px 16px}
+.grp{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.lbl{font-size:12px;color:var(--muted)}
+select,.btn,input[type=number]{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 9px;height:32px}
+select{padding-right:4px;max-width:220px}
+input[type=number]{width:72px}
+.btn{cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.icon{width:34px;justify-content:center;padding:0}
+.btn:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--panel)}
+.seg button{border:0;background:none;padding:5px 9px;height:30px;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--chip);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
+.sw{width:14px;height:14px;border-radius:3px;display:inline-block;border:1px solid rgba(0,0,0,.25)}
+.chip{font-size:12px;background:var(--chip);border:1px solid var(--line);border-radius:99px;padding:3px 10px;cursor:pointer}
+.chip:hover{border-color:var(--muted)}
+input[type=range]{accent-color:var(--accent);width:110px}
+label.chk{display:inline-flex;gap:5px;align-items:center;font-size:13px;cursor:pointer}
+main{display:flex;gap:14px;padding:6px 16px 16px;align-items:flex-start}
+#stage{flex:1;min-width:0;display:grid;gap:12px}
+aside{width:290px;flex:none;display:flex;flex-direction:column;gap:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.pnl{padding:8px;position:relative}
+.ph{display:flex;align-items:center;gap:8px;margin:0 2px 6px;flex-wrap:wrap}
+.ph select{height:28px;font-weight:600}
+.score{display:flex;gap:10px;font-size:12.5px;color:var(--muted);flex-wrap:wrap;align-items:center}
+.score b{color:var(--ink);font-variant-numeric:tabular-nums}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}
+.rank{font-size:11px;background:var(--chip);border-radius:99px;padding:1px 7px;color:var(--ink)}
+.cw{position:relative;line-height:0;display:flex;justify-content:center}
+canvas{touch-action:none;border-radius:6px;cursor:crosshair;max-width:100%}
+.nopath{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px;line-height:1.3;font-weight:600;pointer-events:none;box-shadow:var(--shadow);display:none}
+.x{margin-left:auto;border:0;background:none;cursor:pointer;color:var(--muted);font-size:16px}
+details.card>summary{cursor:pointer;padding:10px 12px;font-weight:600;list-style:none;display:flex;align-items:center;gap:6px}
+details.card>summary::before{content:"▸";color:var(--muted);transition:transform .15s}
+details.card[open]>summary::before{transform:rotate(90deg)}
+details .body{padding:0 12px 12px}
+#pqHead{font-size:12px;color:var(--muted);margin-bottom:6px}
+table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+th{font-weight:500;color:var(--muted);text-align:right;padding:2px 4px}
+td{text-align:right;padding:3px 4px;border-top:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+tr.next td{background:color-mix(in srgb,#E69F00 22%,transparent);font-weight:600}
+td.key,th.key{color:var(--ink);font-weight:650}
+.wg h3{font-size:13.5px;margin:12px 0 3px}
+.wg p{margin:0 0 4px;font-size:13px;color:var(--ink)}
+.wg .lesson{background:var(--chip);border-radius:8px;padding:6px 9px;font-size:12.5px;margin-top:2px}
+pre.code{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--chip);border-radius:8px;padding:8px 9px;margin:6px 0;overflow-x:auto;white-space:pre}
+pre.code .pl{display:block;opacity:.45;border-radius:4px;padding:0 3px;margin:0 -3px}
+pre.code .pl.hi{opacity:1;background:color-mix(in srgb,#E69F00 30%,transparent);font-weight:600}
+#cards{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:20;max-width:min(360px,calc(100vw - 32px))}
+.tcard{padding:10px 12px 10px 14px;border-left:4px solid var(--accent);font-size:13px;animation:pop .25s ease-out}
+.tcard b{display:block;margin-bottom:2px;font-size:13.5px}
+.tcard .x{float:right;margin:-4px -4px 0 6px}
+@keyframes pop{from{transform:translateY(8px);opacity:0}}
+#tip{position:fixed;pointer-events:none;z-index:30;background:var(--ink);color:var(--bg);font-size:12px;border-radius:7px;padding:5px 8px;line-height:1.35;display:none;font-variant-numeric:tabular-nums;white-space:nowrap}
+#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:6px 12px;border-radius:8px;font-size:13px;display:none;z-index:40}
+#debug{margin:0 16px 16px;padding:12px;font-size:12.5px}
+#debug table td,#debug table th{text-align:left;padding:3px 6px}
+.legend{display:flex;gap:10px;font-size:12px;color:var(--muted);flex-wrap:wrap;padding:2px 2px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+.addp{align-self:center;justify-self:center}
+@media (max-width:1000px){ main{flex-direction:column} aside{width:100%} }
+@media (max-width:640px){ header,.bar,main{padding-left:10px;padding-right:10px} .bar{gap:8px} #prompt{width:100%} .hide-sm{display:none} }
+@media (prefers-reduced-motion:reduce){ *{animation:none!important;transition:none!important} }
+</style>
+</head>
+<body>
+<header>
+  <h1>Pathfinding Explorer</h1>
+  <span id="prompt">Drag the start or goal. Draw walls.</span>
+  <span class="sp"></span>
+  <button class="btn icon" id="themeBtn" title="Light / dark theme" aria-label="Toggle theme">◐</button>
+</header>
+
+<div class="bar" id="bar1">
+  <div class="grp">
+    <select id="mapSel" title="Map library" aria-label="Map"></select>
+    <span id="mazeOpts" class="grp" hidden>
+      <input type="number" id="seed" min="1" value="1" title="Seed: same seed, same maze" aria-label="Seed">
+      <button class="btn icon" id="dice" title="New random maze">🎲</button>
+      <select id="mazeSize" title="Maze size" aria-label="Maze size"><option value="41x25">41×25</option><option value="61x37">61×37</option><option value="99x59">99×59</option></select>
+    </span>
+    <button class="chip" id="cmpChip" title="Race the suggested pair on this map"></button>
+  </div>
+  <div class="grp">
+    <span class="lbl">Heuristic</span>
+    <select id="heur" title="h: the guess of the remaining distance (used by Greedy and A*)">
+      <option value="zero">zero (A* = Dijkstra)</option><option value="manhattan">Manhattan</option><option value="euclid">Euclidean</option><option value="octile" selected>Octile</option><option value="over3">overestimate ×3</option>
+    </select>
+    <span id="wGrp" class="grp" hidden title="Weighted A*: priority = g + w·h"><span class="lbl">w</span><input type="range" id="wSl" min="1" max="5" step="0.25" value="2"><b id="wVal">2</b></span>
+  </div>
+  <div class="grp">
+    <div class="seg" id="movesSeg" role="group" aria-label="Movement">
+      <button data-v="4" title="Up, down, left, right">4-way</button><button data-v="8" class="on" title="Diagonals cost √2. No cutting corners past walls.">8-way</button>
+    </div>
+    <label class="chk" title="When two cells tie on priority, expand the one with larger g first (the one further along)"><input type="checkbox" id="tie"> ties → larger g</label>
+  </div>
+</div>
+<div class="bar" id="bar2">
+  <div class="seg" id="brushSeg" role="group" aria-label="Brush"></div>
+  <div class="grp">
+    <button class="btn icon" id="playBtn" title="Play / pause (space)" aria-label="Play or pause">⏸</button>
+    <button class="btn icon" id="stepBtn" title="One step (→)" aria-label="Step">⏭</button>
+    <button class="btn icon" id="restartBtn" title="Restart the search" aria-label="Restart">⟲</button>
+    <span class="lbl">speed</span><input type="range" id="speed" min="0" max="110" value="62" title="Steps per second" aria-label="Speed">
+  </div>
+  <div class="grp">
+    <button class="btn" id="raceBtn" title="Run several algorithms side by side on the same map">⚔ Race</button>
+    <button class="btn" id="shareBtn" title="Copy a link to this map">🔗 Share</button>
+    <button class="btn" id="resetBtn" title="Undo your edits: back to the library version">↺ Reset map</button>
+  </div>
+</div>
+
+<main>
+  <div id="stage"></div>
+  <aside>
+    <details class="card" id="pqBox">
+      <summary>Frontier queue</summary>
+      <div class="body"><div id="pqHead"></div><table id="pq"></table></div>
+    </details>
+    <details class="card" id="wgBox">
+      <summary>What's going on?</summary>
+      <div class="body wg">
+        <div class="lesson" id="lessonTxt"></div>
+        <h3>1 · One loop, many algorithms</h3>
+        <p>Every algorithm here runs this loop. Only the highlighted line changes.</p>
+<pre class="code" id="code">frontier = [start]
+while frontier is not empty:
+  cell = frontier.take_best()
+  if cell is goal: done!
+  for next in neighbours(cell):
+    g[next] = g[cell] + cost(next)
+    frontier.add(next, priority)
+<span id="prioLines"></span></pre>
+        <h3>2 · Dijkstra: cheapest first</h3>
+        <p>It always expands the cheapest cell reached so far. On open ground the blue area grows like a ripple, evenly in all directions. Paint some mud and watch the ripple slow down there.</p>
+        <h3>3 · A*: add a guess</h3>
+        <p>A* adds h, a guess of the distance still to go. Compare: the blue area is round for Dijkstra but stretched toward the goal for A*. Hover a cell to see its g, h and f.</p>
+        <h3>4 · When guessing goes wrong</h3>
+        <p>The guess must never be bigger than the real remaining cost. Pick “overestimate ×3” and watch for the <span class="bad">✗</span>. A guess of zero turns A* back into Dijkstra.</p>
+        <h3>5 · Real uses</h3>
+        <p>Game units, route planners and robots all use these ideas, usually A* or a close cousin, on graphs far bigger than this grid.</p>
+      </div>
+    </details>
+    <div class="legend" id="legend"></div>
+  </aside>
+</main>
+<div id="debug" class="card" hidden></div>
+<div id="cards" aria-live="polite"></div>
+<div id="tip"></div>
+<div id="toast"></div>
+
+<script type="application/json" id="mapLibrary">[{"id":"empty","name":"Empty field","category":"Warm-ups","w":40,"h":25,"grid":"1000.","start":[6,12],"goal":[33,12],"compare":["bfs","astar"],"lesson":"With nothing in the way, BFS floods in every direction while A* heads straight for the goal."},{"id":"single-wall","name":"Single wall","category":"Warm-ups","w":40,"h":25,"grid":"106.3m36.5m30.X3.7m29.X3.7m29.X3.7m29.X4.5m30.X5.3m31.X39.X39.X39.X39.X39.X39.X39.X29.3w7.X9.g18.5w6.X8.3g17.5w6.X7.5g16.5w6.X8.3g18.3w17.g129.","start":[8,12],"goal":[32,12],"compare":["dijkstra","astar"],"lesson":"Dijkstra grows a round blob; A* stretches it toward the goal and still finds the same cost."},{"id":"u-trap","name":"The U-trap","category":"Warm-ups","w":40,"h":25,"grid":"207.11X39.X39.X39.X39.X39.X39.X39.X39.X39.X39.X39.X39.X39.X29.11X222.","start":[11,12],"goal":[33,12],"compare":["greedy","astar"],"lesson":"Greedy only looks at how close things seem, so it charges into the cup and has to back out."},{"id":"mud-shortcut","name":"Two corridors, one muddy","category":"Warm-ups","w":40,"h":25,"grid":"82X36.4X36.4X36.4X3.30X3.4X3.30X3.4X3.30X3.4X3.30X3.4X3.30X3.4X3.30X3.4X11.14m11.4X11.14m11.4X11.14m11.442X","start":[3,12],"goal":[36,12],"compare":["bfs","dijkstra"],"lesson":"BFS takes the fewest steps, straight through the mud. Dijkstra takes the long dry way, which is cheaper."},{"id":"city","name":"Canal city","category":"Real world","w":64,"h":40,"grid":"128w2.2w.4X.2w.X3.X.2w2.X17.X2.2w.X3.X.2w.4X.2w.X.2w.4X.w4.3X.3w17.X3.3w.3X4.w.4X.2w.X.2w.4X5.3X3.3w19.3w3.3X5.4X.2w.X.3w.X4.2w2.X3.X.3w2.X2.X.X.X4.X2.3w.X3.X2.2w4.X.3w.2X.2w4.2X.2w3.3X2.2w7.X.X7.2w2.3X3.2w.2X4.2w.3X5.4X.3w.3X2.X3.2w11.2w3.X2.3X.3w.4X5.2X4.w.5X.3w.X2.3X2.7w.7w2.3X2.X.3w.5X.w8.3w.2X4.2w4.2X2.X2.5w.5w2.X2.2X4.2w4.2X.3w3.4X.2w.X3.X2.2w2.2X2.2X15.2X2.2X2.2w2.X3.X.2w.7X.3w2.4X2.3w.X2.2X2.X2.2X.2X2.X2.2X2.X.3w2.4X2.3w.8X.3w.4X3.3w2.3X.2X2.2X.2X2.2X.3X2.3w3.4X.3w.4X.4X2.2w2.3X4.w7.2X2.2X.2X2.2X7.w4.3X2.2w2.4X.3X4.2w2.X2.3X3.2w3.2X.3X.3X.2X3.2w3.3X2.X2.2w4.3Xw4.2X.3w3.4X3.5w13.5w3.4X3.3w.2X4.2w2.4X.3w2.4X.2X2.9w.9w2.2X.4X2.3w.4X2.3w2.5X.3w2.2X2.4X3.6w.6w3.4X2.2X2.3w.5X2.w.2w.5X2.4w3.4X2.2X13.2X2.4X3.4w2.5X.2w.3w.3X2.X2.3w2.4X.4X2.3X.3X2.4X.4X2.3w2.X2.3X.3w2.3w.X2.3X2.w2.w2.X2.4X.4X.4X.4X2.X2.w2.w2.3X2.X.3w2.X.3w2.6X2.3w4.4X.4X.4X.4X4.3w2.6X2.3w.X.2X.3w.6X3.5w3.X2.4X.4X2.X3.5w3.6X.3w.2X.3X.3w2.3X2.2X2.6w15.6w2.2X2.3X2.3w.3X.2X3.3w2.2X.5X2.11w.11w2.5X.2X2.3w3.2X7.4w3.5X6.7w.7w6.5X3.4w24.X2.3X17.3X2.5X3.2w2.2X6.15g.X.5X2.5X.5X2.5X.3X2.w2.w2.3X.X4.15g3.5X2.5X.5X2.5X4.4w2.5X.2X2.X15g4.4X2.5X.5X2.4X3.5w4.4X.3X2.15g.2w4.X.6X.6X.X4.5w15.X5g3w7g.6w17.7w2.4X3.3X.3X.X4g5w6g3.12w.12w4.5X.X2.2X.3X.X4g5w6g2.X4.8w.8w4.2X2.5X.X2.2X.3X.X4g5w6g2.5X17.X.4X2.5X.2X2.X.3X2.5g3w7g48.X15g2.5X.5X.X.3X.3X.X.5X2.4X.3X3.3X.X15g2.4X2.5X.X.3X.3X3.5X2.4X.4X2.3X.X15g2.4X2.5X.X.3X.3X3.5X3.3X.4X2.3X.2X2.X.5X.X2.2X.4X2.5X.X.3X.3X3.5X3.3X.5X2.2X","start":[5,29],"goal":[33,4],"compare":["dijkstra","astar"],"lesson":"Swimming a canal costs 10 per cell, so the best route detours to a bridge."},{"id":"mountain","name":"Mountain pass","category":"Real world","w":64,"h":40,"grid":"2w4.4w15.24g15.2w4.4w15.24g15.2w4.5w14.25g14.w5.6w14.24g20.9w12.20g22.13w9.14g.3g24.14w11.9g30.14w35.3g14.12w35.4g18.6w36.3g7.3g61.2m6g22.6g16.2g10.X5m6g16.9g15.2g10.5X6m27g13.3g10.9X6m13g7m4g5.2g5.3g10.13X24m2g3.14g8.16X11m8X3m2g.17g6.37Xm2g.3g5m10g5.37X2m4g14m4g3.2m36Xm4gm9X6m5g9m5X3m21Xm3g2m14X5m3g18m18Xm3gm18X3m8g6m3g6m15Xm3gm21X20g7m10X2m3gm21X.22g15m4g2m20X.11g7.13g5m6g3m18X10g12.17g3.2g8m12X10g22.6g4.7g10m5X10g33.13g8m10g35.17g2m10g50.14g53.11g54.10g54.10g54.10g56.2g3.2g195.6g46.","start":[5,35],"goal":[58,4],"compare":["bfs","astar"],"lesson":"Steep slopes (mud) cost 5. The cheapest route squeezes through the pass instead of climbing."},{"id":"rts","name":"RTS level","category":"Real world","w":56,"h":36,"grid":"22.3w45.2g6.4wg43.3g6.4w36.2g5.3g7.4w35.2g16.4w8.2g.m22.2g8.4X4.5m6.3g3m31.5X3.5m6.2g5m29.6X3.5mw4.2g2X3m30.6X2.3g4w4.2g3XmX25.2g4.5X2.3g4w.4Xg5X24.11X3.3g4w6X.3X3g22.4g11.2g4w6X4.3g23.g14.g4w6X4.3g27.4X8.4w6X14.4g.g3.3X7.6X7.4w.4X14.9g6X5.6X2g5.4w6g13.8g7X4.8X2g4.4w3g13X3.8g7X5.7X2g4.5m5g9.X3.4g2X2g7X5.6X3g3X.5m5g7.g.X4.2g3X3g6X6.4X4g4X5m.2g8.3gX6.3X4.4X6.4g4.5X2.4w11.g.X5.4X2.3g8.6g3.5X2.4w13.X6.3X2.5g6.6g4.4X3.4w12.X6.3X2.5g6.6g5.2X.3g.4w11.X7.2X2.5g6.6g7.3g3m4w10.X11.5g7.2g4X6.2g5m4w34.6X5.2g5m.4w33.7X5.g5m2.4w31.8X4.3g3m3.4w31.8X4.4g6.5m2g28.6X5.4g6.5m3g27.6X6.g8.5m3g29.2X19.4w2g49.X4wg49.2X4wX49.2X4wX13.","start":[5,30],"goal":[50,5],"compare":["greedy","astar"],"lesson":"Units path around forests and cliffs and cross the river at a ford rather than swimming."},{"id":"floorplan","name":"Floor plan","category":"Real world","w":48,"h":30,"grid":"49X7.X7.X7.X7.X7.X6.2X7.X7.X7.X7.X7.X6.2X7.X7.X7.X7.X7.X6.2X15.X7.X7.X7.X6.2X7.X7.X7.X7.X7.X6.2X7.X7.4X.4X7.X7.X6.2X7.X7.X7.X7.X7.X6.2X7.X7.X7.X7.X7.X6.2X7.X7.X15.X7.X6.2X7.X7.X7.X7.X7.X6.2X7.X7.X7.X7.X7.X6.2X7.X7.X7.X7.X7.X6.5X.8X.4X.8X.8X.6X.4X47.2X47.3X.8X.8X.8X.6X.6X.4X7.X7.X7.X7.X7.X6.2X7.X7.X7.X7.X7.X6.2X7.X7.X7.X7.X7.X6.2X7.X7.X7.X7.X7.X6.2X7.X7.X7.X7.X7.X6.2X7.X7.X7.X7.X14.2X7.X7.X7.X7.X7.X6.2X7.X7.X7.X7.X7.X6.2X7.X15.X7.X7.X6.2X7.X7.X7.X7.X7.X6.2X7.X7.X7.X7.X7.X6.2X7.X7.X7.X7.X7.X6.49X","start":[3,3],"goal":[44,26],"compare":["dfs","astar"],"lesson":"Rooms and doors make long detours; DFS wanders through rooms it never needed."},{"id":"wall-next-door","name":"Goal behind a wall","category":"Danger zone","w":100,"h":60,"grid":"652.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X99.X547.","start":[50,30],"goal":[54,30],"compare":["dijkstra","astar"],"lesson":"The goal looks 4 cells away, so A* keeps hoping for a shortcut and explores a huge area."},{"id":"spiral","name":"Spiral","category":"Danger zone","w":41,"h":31,"grid":"84.2X.34X4.X2.X32.X4.X.2X.30X.X4.X.X2.X28.X.X4.X.X.2X.26X.X.X4.X.X.X2.X24.X.X.X4.X.X.X.2X.22X.X.X.X4.X.X.X.X2.X20.X.X.X.X4.X.X.X.X.2X.18X.X.X.X.X4.X.X.X.X.X2.X16.X.X.X.X.X4.X.X.X.X.X.2X.14X.X.X.X.X.X4.X.X.X.X.X.X2.X12.X.X.X.X.X.X4.X.X.X.X.X.X.2X.10X.X.X.X.X.X.X4.X.X.X.X.X.X.X11.X.X.X.X.X.X.X4.X.X.X.X.X.X.13X.X.X.X.X.X.X4.X.X.X.X.X.X15.X.X.X.X.X.X4.X.X.X.X.X.17X.X.X.X.X.X4.X.X.X.X.X19.X.X.X.X.X4.X.X.X.X.21X.X.X.X.X4.X.X.X.X23.X.X.X.X4.X.X.X.25X.X.X.X4.X.X.X27.X.X.X4.X.X.29X.X.X4.X.X31.X.X4.X.33X.X4.X35.X4.37X84.","start":[1,1],"goal":[20,15],"compare":["bfs","astar"],"lesson":"There is only one way in, so a good guess barely helps: BFS and A* do almost the same work."}]</script>
+<script>
+"use strict";
+// ================= World & terrain =================
+const T={EMPTY:0,WALL:1,GRASS:2,MUD:3,WATER:4};
+const COST=[1,Infinity,1,5,10];
+const TNAME=['empty','wall','grass','mud','water'];
+const CH='.Xgmw';
+const SQ2=Math.SQRT2;
+const decodeGrid=(s,n)=>{const a=new Uint8Array(n);let i=0,num='';for(const c of s){if(c>='0'&&c<='9'){num+=c;continue}const v=CH.indexOf(c),k=num?+num:1;if(v<0)throw new Error('bad map');a.fill(v,i,i+k);i+=k;num=''}if(i!==n)throw new Error('bad map size');return a};
+const encodeGrid=a=>{let s='',i=0;while(i<a.length){let j=i;while(j<a.length&&a[j]===a[i])j++;const n=j-i;s+=(n>1?n:'')+CH[a[i]];i=j}return s};
+const rng=seed=>()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+
+function makeWorld(w,h,cells,start,goal){return {w,h,cells,start:start[1]*w+start[0],goal:goal[1]*w+goal[0],version:0}}
+
+// neighbours: calls cb(j, diag). No corner cutting through walls.
+const D4=[[0,-1],[1,0],[0,1],[-1,0]],DD=[[1,-1],[1,1],[-1,1],[-1,-1]];
+function forNeighbours(world,moves8,i,cb){
+  const w=world.w,h=world.h,c=world.cells,x=i%w,y=(i-x)/w;
+  for(const[dx,dy]of D4){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=w||ny>=h)continue;const j=ny*w+nx;if(c[j]!==T.WALL)cb(j,false)}
+  if(!moves8)return;
+  for(const[dx,dy]of DD){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=w||ny>=h)continue;const j=ny*w+nx;
+    if(c[j]===T.WALL||c[y*w+nx]===T.WALL||c[ny*w+x]===T.WALL)continue;cb(j,true)}
+}
+function pathCost(world,path){let s=0;for(let k=1;k<path.length;k++){const a=path[k-1],b=path[k];const diag=(a%world.w)!==(b%world.w)&&Math.floor(a/world.w)!==Math.floor(b/world.w);s+=COST[world.cells[b]]*(diag?SQ2:1)}return s}
+
+// ================= Heuristics =================
+function heuristic(kind,moves8,w,i,t){
+  const x=i%w,y=(i-x)/w,tx=t%w,ty=(t-tx)/w,dx=Math.abs(x-tx),dy=Math.abs(y-ty);
+  switch(kind){
+    case 'zero':return 0;
+    case 'manhattan':return dx+dy;
+    case 'euclid':return Math.sqrt(dx*dx+dy*dy);
+    case 'octile':return Math.max(dx,dy)+(SQ2-1)*Math.min(dx,dy);
+    case 'over3':return 3*(moves8?Math.max(dx,dy)+(SQ2-1)*Math.min(dx,dy):dx+dy);
+  }
+}
+
+// ================= Algorithms =================
+const ALGOS={
+  bfs:     {name:'BFS',              pri:'arrival order', key:'order', mode:'once'},
+  dfs:     {name:'DFS',              pri:'−arrival order',  key:'order', mode:'dfs'},
+  dijkstra:{name:'Dijkstra',         pri:'g',          key:'g',     mode:'relax'},
+  greedy:  {name:'Greedy best-first',pri:'h',           key:'h',     mode:'once',  usesH:true},
+  astar:   {name:'A*',               pri:'g + h',         key:'f',     mode:'relax', usesH:true},
+  wastar:  {name:'Weighted A*',      pri:'g + w·h', key:'f',     mode:'relax', usesH:true},
+  bibfs:   {name:'Bidirectional BFS',pri:null, bi:true, inner:'bfs'},
+  biastar: {name:'Bidirectional A*', pri:null, bi:true, inner:'astar', usesH:true},
+};
+const ALGO_ORDER=['bfs','dfs','dijkstra','greedy','astar','wastar','bibfs','biastar'];
+
+// One generic search loop. Only prio() differs between algorithms.
+class Search{
+  constructor(world,algo,set,vis,reverse){
+    const N=world.w*world.h;
+    this.world=world;this.algo=algo;this.set=set;this.meta=ALGOS[algo];this.mode=this.meta.mode;
+    this.reverse=!!reverse;this.src=reverse?world.goal:world.start;this.dst=reverse?world.start:world.goal;
+    this.g=new Float64Array(N).fill(Infinity);this.parent=new Int32Array(N).fill(-1);
+    this.closed=new Uint8Array(N);this.hc=new Float64Array(N).fill(-1);
+    this.vis=vis||{order:new Int32Array(N).fill(-1),open:new Uint8Array(N),n:0};
+    this.cap=256;this.hn=new Int32Array(this.cap);this.hp=new Float64Array(this.cap);this.ht=new Float64Array(this.cap);this.hs=new Float64Array(this.cap);this.hg=new Float64Array(this.cap);
+    this.hl=0;this.seq=0;this.expanded=0;this.done=false;this.found=false;this.current=-1;this.path=null;this.cost=Infinity;this.onTouch=null;this.noGoalStop=false;
+    this.g[this.src]=0;this.push(this.src,0);
+  }
+  h(i){let v=this.hc[i];if(v<0){v=heuristic(this.set.heur,this.set.moves8,this.world.w,i,this.dst);this.hc[i]=v}return v}
+  // ---- the one line that changes ----
+  prio(i,g,s){
+    switch(this.algo){
+      case 'bfs':return s;
+      case 'dfs':return -s;
+      case 'dijkstra':return g;
+      case 'greedy':return this.h(i);
+      case 'astar':return g+this.h(i);
+      case 'wastar':return g+this.set.w*this.h(i);
+    }
+  }
+  less(a,b){const p=this.hp[a]-this.hp[b];if(p<-1e-9)return true;if(p>1e-9)return false;const t=this.ht[a]-this.ht[b];if(t<-1e-9)return true;if(t>1e-9)return false;return this.hs[a]<this.hs[b]}
+  swap(a,b){let t;t=this.hn[a];this.hn[a]=this.hn[b];this.hn[b]=t;t=this.hp[a];this.hp[a]=this.hp[b];this.hp[b]=t;t=this.ht[a];this.ht[a]=this.ht[b];this.ht[b]=t;t=this.hs[a];this.hs[a]=this.hs[b];this.hs[b]=t;t=this.hg[a];this.hg[a]=this.hg[b];this.hg[b]=t}
+  grow(){this.cap*=2;for(const k of['hn','hp','ht','hs','hg']){const o=this[k],n=new o.constructor(this.cap);n.set(o);this[k]=n}}
+  push(i,g){
+    if(this.hl===this.cap)this.grow();
+    const s=this.seq++;let k=this.hl++;
+    this.hn[k]=i;this.hp[k]=this.prio(i,g,s);this.ht[k]=this.set.tieG?-g:0;this.hs[k]=s;this.hg[k]=g;
+    while(k>0){const p=(k-1)>>1;if(this.less(k,p)){this.swap(k,p);k=p}else break}
+    this.vis.open[i]=1;
+  }
+  popTop(){const last=--this.hl;if(last>0){this.swap(0,last);let k=0;for(;;){const l=2*k+1,r=l+1;let m=k;if(l<last&&this.less(l,m))m=l;if(r<last&&this.less(r,m))m=r;if(m===k)break;this.swap(k,m);k=m}}}
+  stale(k){const i=this.hn[k];return this.closed[i]||(this.mode==='relax'&&this.hg[k]>this.g[i]+1e-9)}
+  cleanTop(){while(this.hl&&this.stale(0))this.popTop();return this.hl?this.hp[0]:Infinity}
+  step(){
+    if(this.done)return false;
+    this.cleanTop();
+    if(this.hl===0){this.finish(false);return false}
+    const i=this.hn[0];this.popTop();this.expand(i);return true;
+  }
+  expand(i){
+    this.closed[i]=1;this.vis.open[i]=0;if(this.vis.order[i]<0)this.vis.order[i]=this.vis.n++;this.expanded++;this.current=i;
+    if(this.onTouch)this.onTouch(i);
+    if(i===this.dst&&!this.noGoalStop){this.finish(true);return}
+    const cells=this.world.cells,gi=this.g[i],rev=this.reverse;
+    forNeighbours(this.world,this.set.moves8,i,(j,diag)=>{
+      if(this.closed[j])return;
+      const g2=gi+COST[cells[rev?i:j]]*(diag?SQ2:1);
+      if(this.mode==='relax'){if(g2<this.g[j]-1e-12){this.g[j]=g2;this.parent[j]=i;this.push(j,g2)}}
+      else if(this.mode==='once'){if(this.g[j]===Infinity){this.g[j]=g2;this.parent[j]=i;this.push(j,g2)}}
+      else {this.g[j]=g2;this.parent[j]=i;this.push(j,g2)} // dfs: latest discovery wins
+      if(this.onTouch)this.onTouch(j);
+    });
+  }
+  finish(found){
+    this.done=true;this.found=found;this.current=-1;
+    if(found){const p=[];for(let k=this.dst;k!==-1;k=this.parent[k])p.push(k);if(!this.reverse)p.reverse();this.path=p;this.cost=pathCost(this.world,p)}
+  }
+  runAll(){let guard=this.world.w*this.world.h*8+10;while(!this.done&&guard--)this.step()}
+  hoverInfo(i){
+    if(this.g[i]===Infinity)return null;
+    const usesH=!!this.meta.usesH;const h=usesH?this.h(i):null;
+    const f=this.algo==='wastar'?this.g[i]+this.set.w*h:usesH?(this.algo==='greedy'?h:this.g[i]+h):this.g[i];
+    return {g:this.g[i],h,f,parent:this.parent[i],closed:!!this.closed[i]};
+  }
+  topEntries(k){
+    const out=[],seen=new Set();
+    for(let e=0;e<this.hl;e++){if(this.stale(e))continue;const i=this.hn[e];if(seen.has(i))continue;seen.add(i);out.push(e)}
+    out.sort((a,b)=>this.less(a,b)?-1:1);
+    return out.slice(0,k).map(e=>{const i=this.hn[e];return{i,g:this.hg[e],h:this.meta.usesH?this.h(i):null,p:this.hp[e]}});
+  }
+}
+
+// Bidirectional: two of the same loop, one from each end, meeting in the middle.
+class BiSearch{
+  constructor(world,algo,set){
+    const N=world.w*world.h;this.world=world;this.algo=algo;this.set=set;this.meta=ALGOS[algo];
+    this.vis={order:new Int32Array(N).fill(-1),open:new Uint8Array(N),n:0};
+    const inner=this.meta.inner;
+    this.f=new Search(world,inner,set,this.vis,false);this.b=new Search(world,inner,set,this.vis,true);
+    this.f.noGoalStop=this.b.noGoalStop=true;
+    this.mu=Infinity;this.meet=-1;this.turn=0;this.done=false;this.found=false;this.path=null;this.cost=Infinity;this.current=-1;
+    const touch=(a,b)=>j=>{if(b.g[j]<Infinity&&a.g[j]<Infinity){const c=a.g[j]+b.g[j];if(c<this.mu-1e-12){this.mu=c;this.meet=j}}};
+    this.f.onTouch=touch(this.f,this.b);this.b.onTouch=touch(this.b,this.f);
+    if(world.start===world.goal){this.mu=0;this.meet=world.start}
+  }
+  get expanded(){return this.f.expanded+this.b.expanded}
+  step(){
+    if(this.done)return false;
+    const tf=this.f.cleanTop(),tb=this.b.cleanTop();
+    if(this.meet>=0&&(this.meta.inner==='bfs'||this.mu<=Math.max(tf,tb)+1e-9)){this.finish(true);return false}
+    if(tf===Infinity||tb===Infinity){this.finish(this.meet>=0);return false}
+    let side;
+    if(this.meta.inner==='bfs'){side=(this.turn++&1)?this.b:this.f}else side=tf<=tb?this.f:this.b;
+    side.step();this.current=side.current;return true;
+  }
+  finish(found){
+    this.done=true;this.found=found;this.current=-1;
+    if(found){const a=[];for(let k=this.meet;k!==-1;k=this.f.parent[k])a.push(k);a.reverse();for(let k=this.b.parent[this.meet];k!==-1;k=this.b.parent[k])a.push(k);this.path=a;this.cost=pathCost(this.world,a)}
+  }
+  runAll(){let guard=this.world.w*this.world.h*8+10;while(!this.done&&guard--)this.step()}
+  hoverInfo(i){const a=this.f.hoverInfo(i);if(a)return a;const b=this.b.hoverInfo(i);if(b)b.fromGoal=true;return b}
+  topEntries(k){
+    const a=this.f.topEntries(k).map(e=>({...e,dir:'→'})),b=this.b.topEntries(k).map(e=>({...e,dir:'←'}));
+    return a.concat(b).sort((x,y)=>x.p-y.p).slice(0,k);
+  }
+}
+const makeSearch=(world,algo,set)=>ALGOS[algo].bi?new BiSearch(world,algo,set):new Search(world,algo,set);
+
+function optimalCost(world,moves8){
+  const s=new Search(world,'dijkstra',{heur:'zero',moves8,w:1,tieG:false});s.runAll();return s.found?s.cost:Infinity;
+}
+// Brute-force reference (Bellman–Ford style: relax every edge until nothing changes). Used by ?debug only.
+function bruteForce(world,moves8){
+  const N=world.w*world.h,d=new Float64Array(N).fill(Infinity);d[world.start]=0;let changed=true,passes=0;
+  while(changed&&passes++<N){changed=false;for(let i=0;i<N;i++){if(d[i]===Infinity||world.cells[i]===T.WALL)continue;
+    forNeighbours(world,moves8,i,(j,diag)=>{const nd=d[i]+COST[world.cells[j]]*(diag?SQ2:1);if(nd<d[j]-1e-12){d[j]=nd;changed=true}})}}
+  return d[world.goal];
+}
+
+// ================= Maze generators (seeded, on demand) =================
+const GENERATORS={
+  backtracker(w,h,r){const c=new Uint8Array(w*h).fill(T.WALL);const st=[[1,1]];c[w+1]=0;
+    while(st.length){const[x,y]=st[st.length-1];const opts=[[2,0],[-2,0],[0,2],[0,-2]].filter(([dx,dy])=>{const nx=x+dx,ny=y+dy;return nx>0&&ny>0&&nx<w-1&&ny<h-1&&c[ny*w+nx]===T.WALL});
+      if(!opts.length){st.pop();continue}const[dx,dy]=opts[Math.floor(r()*opts.length)];c[(y+dy/2)*w+x+dx/2]=0;c[(y+dy)*w+x+dx]=0;st.push([x+dx,y+dy])}
+    return {cells:c,start:[1,1],goal:[w-2-((w-1)%2),h-2-((h-1)%2)]}},
+  prim(w,h,r){const c=new Uint8Array(w*h).fill(T.WALL);const fr=[];const add=(x,y)=>{for(const[dx,dy]of[[2,0],[-2,0],[0,2],[0,-2]]){const nx=x+dx,ny=y+dy;if(nx>0&&ny>0&&nx<w-1&&ny<h-1&&c[ny*w+nx]===T.WALL)fr.push([nx,ny,x,y])}};
+    const sx=1+2*Math.floor(r()*((w-1)/2)),sy=1+2*Math.floor(r()*((h-1)/2));c[sy*w+sx]=0;add(sx,sy);
+    while(fr.length){const k=Math.floor(r()*fr.length);const[x,y,px,py]=fr[k];fr[k]=fr[fr.length-1];fr.pop();if(c[y*w+x]!==T.WALL)continue;c[y*w+x]=0;c[((y+py)/2)*w+(x+px)/2]=0;add(x,y)}
+    return {cells:c,start:[1,1],goal:[w-2-((w-1)%2),h-2-((h-1)%2)]}},
+  dungeon(w,h,r){const c=new Uint8Array(w*h).fill(T.WALL);const rooms=[];
+    for(let t=0;t<400&&rooms.length<Math.round(w*h/110);t++){const rw=4+Math.floor(r()*Math.min(9,w/5)),rh=3+Math.floor(r()*Math.min(6,h/5));const x=1+Math.floor(r()*(w-rw-2)),y=1+Math.floor(r()*(h-rh-2));
+      if(rooms.some(o=>x<o.x+o.w+2&&o.x<x+rw+2&&y<o.y+o.h+2&&o.y<y+rh+2))continue;rooms.push({x,y,w:rw,h:rh})}
+    rooms.sort((a,b)=>(a.x+a.y*0.6)-(b.x+b.y*0.6));
+    for(const o of rooms)for(let y=o.y;y<o.y+o.h;y++)for(let x=o.x;x<o.x+o.w;x++)c[y*w+x]=r()<0.04?T.MUD:0;
+    const ctr=o=>[Math.floor(o.x+o.w/2),Math.floor(o.y+o.h/2)];
+    const carve=(a,b)=>{let[x,y]=a;const[tx,ty]=b;const hv=r()<0.5;const mx=()=>{while(x!==tx){if(c[y*w+x]===T.WALL)c[y*w+x]=0;x+=Math.sign(tx-x)}},my=()=>{while(y!==ty){if(c[y*w+x]===T.WALL)c[y*w+x]=0;y+=Math.sign(ty-y)}};if(hv){mx();my()}else{my();mx()}c[y*w+x]=c[y*w+x]===T.WALL?0:c[y*w+x]};
+    for(let k=1;k<rooms.length;k++)carve(ctr(rooms[k-1]),ctr(rooms[k]));
+    for(let k=0;k<Math.floor(rooms.length/4);k++){const a=rooms[Math.floor(r()*rooms.length)],b=rooms[Math.floor(r()*rooms.length)];if(a!==b)carve(ctr(a),ctr(b))}
+    const s=ctr(rooms[0]),g=ctr(rooms[rooms.length-1]);c[s[1]*w+s[0]]=0;c[g[1]*w+g[0]]=0;
+    return {cells:c,start:s,goal:g}},
+};
+const GEN_ENTRIES=[
+  {id:'maze-backtracker',name:'Maze: long corridors',category:'Mazes',generator:'backtracker',compare:['bfs','astar'],lesson:'Long winding corridors: a good guess often points the wrong way, so A* saves less than you would hope.'},
+  {id:'maze-prim',name:'Maze: many dead ends',category:'Mazes',generator:'prim',compare:['dfs','bfs'],lesson:'Lots of short dead ends: watch DFS dive into them while BFS spreads evenly.'},
+  {id:'maze-dungeon',name:'Maze: dungeon rooms',category:'Mazes',generator:'dungeon',compare:['greedy','astar'],lesson:'Rooms joined by corridors: Greedy rushes toward the goal and gets stuck in rooms that lead nowhere.'},
+];
+
+// ================= Library =================
+const LIB=JSON.parse(document.getElementById('mapLibrary').textContent);
+const CATS=['Warm-ups','Mazes','Real world','Danger zone'];
+const ALL_ENTRIES=[...LIB.slice(0,4),...GEN_ENTRIES,...LIB.slice(4)];
+const entryById=id=>ALL_ENTRIES.find(e=>e.id===id);
+function worldFromEntry(e,seed,size){
+  if(e.generator){const[w,h]=size.split('x').map(Number);const m=GENERATORS[e.generator](w,h,rng(seed*7919+13));return makeWorld(w,h,m.cells,m.start,m.goal)}
+  return makeWorld(e.w,e.h,decodeGrid(e.grid,e.w*e.h),e.start,e.goal);
+}
+
+// ================= Palette =================
+const PAL={
+  light:{bg:'#ffffff',grid:'rgba(0,0,0,.06)',empty:'#fbfaf7',wall:'#2e333b',wallTex:'#474e59',grass:'#d6ebbf',grassTex:'#6f9f45',mud:'#c49a6c',mudTex:'#7a5530',water:'#5aa3c9',waterTex:'#e9f6fd',
+    visited:[0,114,178],frontier:'#E69F00',frontierEdge:'#8a5d00',path:'#CC79A7',pathCase:'#4a1d3c',start:'#009E73',goal:'#D55E00',ink:'#1c1f25',cur:'#1c1f25',label:'#ffffff'},
+  dark:{bg:'#1d2027',grid:'rgba(255,255,255,.05)',empty:'#22252d',wall:'#a7afbd',wallTex:'#c9cfda',grass:'#2f4a2a',grassTex:'#7fb35a',mud:'#6b4f33',mudTex:'#c9a57c',water:'#25566f',waterTex:'#9fd3ef',
+    visited:[86,180,233],frontier:'#F0B429',frontierEdge:'#ffe2a0',path:'#E28CC4',pathCase:'#14161b',start:'#2fc79a',goal:'#f07a3a',ink:'#e7e9ee',cur:'#ffffff',label:'#14161b'},
+};
+
+// ================= App =================
+const $=s=>document.getElementById(s);
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const App={
+  world:null,entry:null,seed:1,size:'41x25',edited:false,
+  set:{heur:'octile',moves8:true,w:2,tieG:false},
+  panels:[],race:false,playing:false,acc:0,brush:T.WALL,focus:0,hover:null,
+  shown:new Set(),optKey:'',opt:Infinity,theme:'light',caches:new Map(),dirty:true,
+};
+
+function setTheme(t){App.theme=t;document.documentElement.dataset.theme=t;App.caches.clear();App.dirty=true;drawLegend();buildBrushes()}
+function pal(){return PAL[App.theme]}
+
+// ---------- terrain cache (per device-pixel cell size) ----------
+function hash(i){let x=i*2654435761>>>0;x^=x>>>13;x=Math.imul(x,1274126177)>>>0;return(x>>>8)/16777216}
+function drawCellT(ctx,world,i,c){
+  const P=pal(),w=world.w,x=i%w,y=(i-x)/w,x0=x*c,y0=y*c,v=world.cells[i];
+  ctx.fillStyle=[P.empty,P.wall,P.grass,P.mud,P.water][v];ctx.fillRect(x0,y0,c,c);
+  const r=hash(i),lw=Math.max(1,c/14);
+  ctx.lineWidth=lw;ctx.lineCap='round';
+  if(v===T.WALL&&c>=5){ctx.strokeStyle=P.wallTex;ctx.beginPath();ctx.moveTo(x0+c*.15,y0+c*.85);ctx.lineTo(x0+c*.85,y0+c*.15);ctx.stroke()}
+  else if(v===T.GRASS&&c>=5){ctx.strokeStyle=P.grassTex;ctx.beginPath();for(const[ox,oy]of[[.3+r*.15,.4],[.62,.7-r*.15]]){const bx=x0+ox*c,by=y0+oy*c;ctx.moveTo(bx-c*.1,by);ctx.lineTo(bx,by-c*.2);ctx.lineTo(bx+c*.1,by)}ctx.stroke()}
+  else if(v===T.MUD&&c>=4){ctx.fillStyle=P.mudTex;for(const[ox,oy]of[[.28,.3+r*.2],[.68,.36],[.45+r*.15,.72]]){ctx.beginPath();ctx.arc(x0+ox*c,y0+oy*c,Math.max(.8,c*.07),0,7);ctx.fill()}}
+  else if(v===T.WATER&&c>=5){ctx.strokeStyle=P.waterTex;ctx.globalAlpha=.7;ctx.beginPath();for(const oy of[.38,.7]){const by=y0+(oy+(r-.5)*.08)*c;ctx.moveTo(x0+c*.15,by);ctx.quadraticCurveTo(x0+c*.32,by-c*.13,x0+c*.5,by);ctx.quadraticCurveTo(x0+c*.68,by+c*.13,x0+c*.85,by)}ctx.stroke();ctx.globalAlpha=1}
+  if(c>=7&&v!==T.WALL){ctx.fillStyle=P.grid;ctx.fillRect(x0+c-1,y0,1,c);ctx.fillRect(x0,y0+c-1,c,1)}
+}
+function terrainCache(c){
+  const W=App.world;let k=c+'|'+W.w+'x'+W.h,e=App.caches.get(k);
+  if(e&&e.version===W.version)return e.cv;
+  if(!e){const cv=document.createElement('canvas');cv.width=W.w*c;cv.height=W.h*c;e={cv,version:-1,c};App.caches.set(k,e)}
+  const ctx=e.cv.getContext('2d');for(let i=0;i<W.w*W.h;i++)drawCellT(ctx,W,i,c);e.version=W.version;return e.cv;
+}
+function touchCellInCaches(i){for(const e of App.caches.values()){drawCellT(e.cv.getContext('2d'),App.world,i,e.c);e.version=App.world.version}}
+
+// ---------- Panels ----------
+class Panel{
+  constructor(algo){
+    this.algo=algo;this.el=document.createElement('div');this.el.className='card pnl';
+    this.el.innerHTML=`<div class="ph"><select aria-label="Algorithm"></select><div class="score"></div><button class="x" title="Remove panel" aria-label="Remove panel">×</button></div><div class="cw"><canvas></canvas><div class="nopath">No path<br><span style="font-weight:400;font-size:12px">the frontier ran out</span></div></div>`;
+    this.sel=this.el.querySelector('select');this.score=this.el.querySelector('.score');this.cv=this.el.querySelector('canvas');this.ctx=this.cv.getContext('2d');this.np=this.el.querySelector('.nopath');
+    this.sel.innerHTML=ALGO_ORDER.map(a=>`<option value="${a}">${ALGOS[a].name}</option>`).join('');this.sel.value=algo;
+    this.sel.onchange=()=>{this.algo=this.sel.value;updateWControls();App.focus=App.panels.indexOf(this);restart(true)};
+    this.el.querySelector('.x').onclick=()=>removePanel(this);
+    this.small=document.createElement('canvas');this.cs=10;
+    bindPointer(this);
+  }
+  reset(){this.search=makeSearch(App.world,this.algo,App.set);this.lastScore=''}
+  size(cs){
+    const W=App.world,dpr=Math.min(2,window.devicePixelRatio||1);this.cs=cs;this.dpr=dpr;
+    this.cv.style.width=W.w*cs+'px';this.cv.style.height=W.h*cs+'px';this.cv.width=Math.round(W.w*cs*dpr);this.cv.height=Math.round(W.h*cs*dpr);
+    this.small.width=W.w;this.small.height=W.h;this.img=this.small.getContext('2d').createImageData(W.w,W.h);
+  }
+  draw(){
+    const W=App.world,P=pal(),ctx=this.ctx,S=this.search,c=this.cs*this.dpr,N=W.w*W.h;
+    ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(terrainCache(c),0,0);
+    // visited set: one pixel per cell, scaled up crisp; older = fainter
+    const d=this.img.data,vo=S.vis.order,n=Math.max(1,S.vis.n-1),[vr,vg,vb]=P.visited;
+    for(let i=0;i<N;i++){const o=vo[i],k=i*4;if(o>=0&&!S.vis.open[i]){d[k]=vr;d[k+1]=vg;d[k+2]=vb;d[k+3]=Math.round(255*(0.2+0.45*(o/n)))}else d[k+3]=0}
+    this.small.getContext('2d').putImageData(this.img,0,0);
+    ctx.imageSmoothingEnabled=false;ctx.drawImage(this.small,0,0,W.w*c,W.h*c);
+    // frontier: inset squares (a different shape as well as a different colour)
+    const ins=Math.max(1,c*.18);ctx.fillStyle=P.frontier;ctx.strokeStyle=P.frontierEdge;ctx.lineWidth=Math.max(1,c/12);
+    ctx.beginPath();for(let i=0;i<N;i++){if(!S.vis.open[i])continue;const x=i%W.w,y=(i-x)/W.w;ctx.rect(x*c+ins,y*c+ins,c-2*ins,c-2*ins)}ctx.fill();if(c>=8)ctx.stroke();
+    // cell being expanded right now
+    if(S.current>=0&&!S.done){const x=S.current%W.w,y=(S.current-x)/W.w;ctx.strokeStyle=P.cur;ctx.lineWidth=Math.max(2,c*.18);ctx.strokeRect(x*c+ctx.lineWidth/2,y*c+ctx.lineWidth/2,c-ctx.lineWidth,c-ctx.lineWidth)}
+    // path
+    const ctr=i=>{const x=i%W.w,y=(i-x)/W.w;return[(x+.5)*c,(y+.5)*c]};
+    if(S.path&&S.path.length>1){ctx.lineJoin='round';ctx.lineCap='round';
+      for(const[col,wd]of[[P.pathCase,.5],[P.path,.32]]){ctx.strokeStyle=col;ctx.lineWidth=Math.max(3,c*wd);ctx.beginPath();S.path.forEach((i,k)=>{const[px,py]=ctr(i);k?ctx.lineTo(px,py):ctx.moveTo(px,py)});ctx.stroke()}}
+    // hover: arrow to parent
+    if(App.hover&&App.hover.panel===this){const info=S.hoverInfo(App.hover.cell);const[hx,hy]=ctr(App.hover.cell);
+      ctx.strokeStyle=P.ink;ctx.lineWidth=Math.max(1.5,c*.08);ctx.strokeRect(hx-c/2,hy-c/2,c,c);
+      if(info&&info.parent>=0){const[px,py]=ctr(info.parent);arrow(ctx,hx,hy,px,py,c,P.ink)}}
+    // start & goal
+    const mark=(i,col,shape,txt)=>{const[x,y]=ctr(i),r=Math.max(4,c*.48);ctx.fillStyle=col;ctx.strokeStyle=P.label;ctx.lineWidth=Math.max(1.5,c*.09);ctx.beginPath();
+      if(shape==='circle')ctx.arc(x,y,r,0,7);else{ctx.moveTo(x,y-r*1.1);ctx.lineTo(x+r*1.1,y);ctx.lineTo(x,y+r*1.1);ctx.lineTo(x-r*1.1,y);ctx.closePath()}
+      ctx.fill();ctx.stroke();if(c>=9){ctx.fillStyle=P.label;ctx.font=`700 ${Math.round(r*1.05)}px system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(txt,x,y+r*.05)}};
+    mark(W.start,P.start,'circle','S');mark(W.goal,P.goal,'diamond','G');
+    // cost badge next to the goal
+    if(S.done&&S.found){const[gx,gy]=ctr(W.goal);const t=fmt(S.cost);const fs=Math.max(11*this.dpr,Math.min(14*this.dpr,c*.8));ctx.font=`650 ${fs}px system-ui,sans-serif`;
+      const tw=ctx.measureText(t).width+fs*.8,bh=fs*1.5;let bx=gx+c*.8,by=gy-c*.8-bh;if(bx+tw>W.w*c)bx=gx-c*.8-tw;if(by<0)by=gy+c*.8;
+      ctx.fillStyle=P.path;roundRect(ctx,bx,by,tw,bh,bh/2);ctx.fill();ctx.fillStyle=P.label;ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(t,bx+fs*.4,by+bh/2)}
+    this.np.style.display=S.done&&!S.found?'block':'none';
+    this.updateScore();
+  }
+  updateScore(){
+    const S=this.search;let s=`<span title="One step = one cell taken off the frontier and expanded">steps <b>${S.expanded}</b></span>`;
+    if(S.done&&S.found){const opt=App.opt,isOpt=S.cost<=opt+1e-6;s+=`<span>cost <b>${fmt(S.cost)}</b></span><span>moves <b>${S.path.length-1}</b></span><span class="${isOpt?'ok':'bad'}" title="${isOpt?'Same cost as the best possible path':'Best possible: '+fmt(opt)}">${isOpt?'✓ optimal':'✗ not optimal'}</span>`}
+    else if(S.done)s+=`<span class="bad">no path</span>`;
+    else s+=`<span>cost <b>…</b></span>`;
+    if(App.race&&S.done&&S.found){const ranks=App.panels.filter(p=>p.search.done&&p.search.found).map(p=>p.search.expanded).sort((a,b)=>a-b);const r=ranks.indexOf(S.expanded)+1;if(App.panels.length>1)if(r===1)s+=`<span class="rank" title="Finished in the fewest steps">🏁 fastest</span>`}
+    if(s!==this.lastScore){this.score.innerHTML=s;this.lastScore=s}
+  }
+}
+function fmt(v){return v===Infinity?'∞':(Math.round(v*10)/10).toString()}
+function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function arrow(ctx,x1,y1,x2,y2,c,col){const a=Math.atan2(y2-y1,x2-x1),len=Math.hypot(x2-x1,y2-y1)*.85,ex=x1+Math.cos(a)*len,ey=y1+Math.sin(a)*len,hs=Math.max(4,c*.3);
+  ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=Math.max(1.5,c*.1);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(ex,ey);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(ex-hs*Math.cos(a-.5),ey-hs*Math.sin(a-.5));ctx.lineTo(ex-hs*Math.cos(a+.5),ey-hs*Math.sin(a+.5));ctx.closePath();ctx.fill()}
+
+// ---------- layout ----------
+function layout(){
+  const stage=$('stage'),n=App.panels.length,W=App.world,narrow=innerWidth<700;
+  const sw=stage.clientWidth||innerWidth-40;
+  let cols=narrow?1:n===1?1:n===2?2:n===3?(sw>1300?3:2):2;
+  const rows=Math.ceil(n/cols);
+  stage.style.gridTemplateColumns=`repeat(${cols},minmax(0,1fr))`;
+  const top=stage.getBoundingClientRect().top+scrollY;
+  const availH=Math.max(260,innerHeight-top-24);
+  const pw=(sw-(cols-1)*12)/cols-18,ph=narrow?1e9:(availH-(rows-1)*12)/rows-58;
+  const cs=Math.max(2,Math.min(30,Math.floor(Math.min(pw/W.w,ph/W.h))));
+  App.panels.forEach(p=>p.size(cs));
+  App.dirty=true;
+}
+
+// ---------- search control ----------
+function ensureOpt(){const k=App.world.version+'|'+App.set.moves8+'|'+App.world.start+'|'+App.world.goal+'|'+App.world.w;if(k!==App.optKey){App.optKey=k;App.opt=optimalCost(App.world,App.set.moves8)}}
+function restart(animate){
+  ensureOpt();App.panels.forEach(p=>p.reset());
+  if(animate&&!reduceMotion){App.playing=true;App.acc=0}else{App.panels.forEach(p=>p.search.runAll());App.playing=false;lessons()}
+  updatePlayBtn();App.dirty=true;
+}
+function recomputeInstant(){ensureOpt();App.panels.forEach(p=>{p.reset();p.search.runAll()});App.playing=false;updatePlayBtn();App.dirty=true}
+const allDone=()=>App.panels.every(p=>p.search.done);
+function stepAll(n){let any=false;for(const p of App.panels)for(let k=0;k<n&&!p.search.done;k++){p.search.step();any=true}return any}
+function updatePlayBtn(){const b=$('playBtn');b.textContent=App.playing?'⏸':allDone()?'▶':'▶';b.title=App.playing?'Pause (space)':allDone()?'Replay (space)':'Play (space)'}
+function togglePlay(){if(App.playing){App.playing=false}else{if(allDone())restart(true);App.playing=true}updatePlayBtn()}
+function stepOnce(){App.playing=false;if(allDone()){App.panels.forEach(p=>p.reset())}stepAll(1);if(allDone())lessons();updatePlayBtn();App.dirty=true}
+const sps=()=>Math.round(Math.pow(2,+$('speed').value/10));
+
+let lastT=performance.now(),lastPQ=0;
+function frame(t){
+  const dt=Math.min(.1,(t-lastT)/1000);lastT=t;
+  if(App.playing){App.acc+=dt*sps();const n=Math.floor(App.acc);if(n>0){App.acc-=n;stepAll(n);App.dirty=true}if(allDone()){App.playing=false;updatePlayBtn();lessons()}}
+  if(App.dirty){App.panels.forEach(p=>p.draw());App.dirty=false;if(t-lastPQ>90||!App.playing){renderPQ();lastPQ=t}}
+  requestAnimationFrame(frame);
+}
+
+// ---------- editing & dragging ----------
+function cellAt(panel,e){const r=panel.cv.getBoundingClientRect(),W=App.world;const x=Math.floor((e.clientX-r.left)/r.width*W.w),y=Math.floor((e.clientY-r.top)/r.height*W.h);if(x<0||y<0||x>=W.w||y>=W.h)return -1;return y*W.w+x}
+function setCell(i,v){const W=App.world;if(i===W.start||i===W.goal||W.cells[i]===v)return false;W.cells[i]=v;W.version++;touchCellInCaches(i);return true}
+function lineCells(a,b,cb){const w=App.world.w;let x0=a%w,y0=(a-x0)/w;const x1=b%w,y1=(b-x1)/w,dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let err=dx+dy;for(;;){cb(y0*w+x0);if(x0===x1&&y0===y1)break;const e2=2*err;if(e2>=dy){err+=dy;x0+=sx}if(e2<=dx){err+=dx;y0+=sy}}}
+function bindPointer(panel){
+  const cv=panel.cv;let mode=null,paintVal=0,last=-1,changed=false,lp=null,downXY=null;
+  const startDrag=which=>{mode=which;cv.style.cursor='grabbing';if(navigator.vibrate)try{navigator.vibrate(12)}catch(e){}};
+  cv.addEventListener('pointerdown',e=>{
+    const i=cellAt(panel,e);if(i<0)return;cv.setPointerCapture(e.pointerId);App.focus=App.panels.indexOf(panel);hideTip();
+    const W=App.world,which=i===W.start?'start':i===W.goal?'goal':null;downXY=[e.clientX,e.clientY];changed=false;
+    if(which){if(e.pointerType==='touch'){mode='wait';lp=setTimeout(()=>startDrag(which),350)}else startDrag(which);return}
+    mode='paint';paintVal=(W.cells[i]===App.brush&&App.brush!==T.EMPTY)?T.EMPTY:App.brush;last=i;
+    if(setCell(i,paintVal)){changed=true;recomputeInstant()}
+  });
+  cv.addEventListener('pointermove',e=>{
+    const i=cellAt(panel,e);
+    if(!mode){if(e.pointerType!=='touch')setHover(panel,i,e);return}
+    if(mode==='wait'){if(Math.hypot(e.clientX-downXY[0],e.clientY-downXY[1])>10){clearTimeout(lp);mode=null}return}
+    if(i<0)return;
+    if(mode==='paint'){if(i===last)return;let any=false;lineCells(last,i,j=>{if(setCell(j,paintVal))any=true});last=i;if(any){changed=true;recomputeInstant()}return}
+    const W=App.world,key=mode==='start'?'start':'goal',other=mode==='start'?W.goal:W.start;
+    if(i!==W[key]&&i!==other&&W.cells[i]!==T.WALL){W[key]=i;changed=true;recomputeInstant()}
+    setHover(panel,i,e,true);
+  });
+  const end=()=>{clearTimeout(lp);if(changed){App.edited=true;saveHash();lessons();updateMapSel()}mode=null;changed=false;cv.style.cursor=''};
+  cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+  cv.addEventListener('pointerleave',e=>{if(!mode){App.hover=null;hideTip();App.dirty=true}});
+  cv.addEventListener('contextmenu',e=>e.preventDefault());
+}
+function setHover(panel,i,e,quiet){
+  if(i<0){App.hover=null;hideTip();App.dirty=true;return}
+  const W=App.world;if(!App.hover||App.hover.cell!==i||App.hover.panel!==panel){App.hover={panel,cell:i};App.dirty=true}
+  const S=panel.search,info=S.hoverInfo(i),v=W.cells[i];
+  if(i===W.start||i===W.goal){if(!quiet)showTip(e,i===W.start?'Start: drag me':'Goal: drag me');else hideTip();return}
+  let t=`<b>${TNAME[v]}</b>${v!==T.WALL?` · costs ${COST[v]} to enter`:''}`;
+  if(info){t+='<br>g '+fmt(info.g)+(info.h!=null?' · h '+fmt(info.h):'')+' · '+(ALGOS[S.algo].key==='order'?'(ordered by arrival)':(ALGOS[S.algo].key==='h'?'priority '+fmt(info.f):'f '+fmt(info.f)))+(info.fromGoal?' · from goal':'');t+=`<br><span style="opacity:.75">${info.closed?'expanded':'on the frontier'} · arrow → parent</span>`}
+  else if(v!==T.WALL)t+='<br><span style="opacity:.75">not reached</span>';
+  showTip(e,t);
+}
+function showTip(e,html){const t=$('tip');t.innerHTML=html;t.style.display='block';const x=Math.min(innerWidth-t.offsetWidth-8,e.clientX+14),y=e.clientY+18+t.offsetHeight>innerHeight?e.clientY-t.offsetHeight-12:e.clientY+18;t.style.left=x+'px';t.style.top=y+'px'}
+function hideTip(){$('tip').style.display='none'}
+
+// ---------- priority queue panel ----------
+function renderPQ(){
+  if(!$('pqBox').open)return;const p=App.panels[Math.min(App.focus,App.panels.length-1)];if(!p)return;const S=p.search,m=ALGOS[S.algo];
+  const key=m.bi?(m.inner==='bfs'?'order':'f'):m.key;
+  const desc={order:S.algo==='dfs'?'newest first (a stack)':'oldest first (a queue)',g:'lowest g first',h:'lowest h first',f:S.algo==='wastar'?'lowest g + w·h first':'lowest f = g + h first'}[key];
+  $('pqHead').innerHTML=`<b>${m.name}</b>${App.panels.length>1?' (panel '+(App.panels.indexOf(p)+1)+')':''}: ${desc}`;
+  const rows=S.topEntries(8),W=App.world;
+  if(!rows.length){$('pq').innerHTML=`<tr><td style="color:var(--muted)">${S.done?(S.found?'done: goal reached':'empty: no path'):'…'}</td></tr>`;return}
+  const showH=!!m.usesH;
+  let h=`<tr><th>cell</th><th class="${key==='g'?'key':''}">g</th>${showH?`<th class="${key==='h'?'key':''}">h</th>`:''}<th class="${key==='f'||key==='order'?'key':''}">${key==='order'?'arrived':key==='h'?'priority':'f'}</th></tr>`;
+  rows.forEach((r,k)=>{const x=r.i%W.w,y=(r.i-x)/W.w;const pv=key==='order'?'#'+Math.abs(r.p):fmt(r.p);
+    h+=`<tr class="${k===0?'next':''}"><td>${r.dir||''}${k===0?'▶ ':''}${x},${y}</td><td class="${key==='g'?'key':''}">${fmt(r.g)}</td>${showH?`<td class="${key==='h'?'key':''}">${fmt(r.h)}</td>`:''}<td class="key">${pv}</td></tr>`});
+  $('pq').innerHTML=h;
+}
+
+// ---------- teaching moments ----------
+const CARD={
+  'bfs-mud':['Fewest steps ≠ cheapest','BFS counts moves, not cost, so its path wades straight through the mud or water. Race it against Dijkstra to see the cheaper way round.'],
+  'dfs':['DFS found a path… a silly one','It dives as deep as it can down one direction and never compares routes. Count the moves.'],
+  'greedy':['Greedy got fooled','It only asks “which cell looks closest to the goal?”, so it ran into a dead end and had to back out. Its path is not the cheapest either.'],
+  'inadmissible':['✗ Not optimal: the guess was too big','A* only guarantees the best path if h never overestimates the real remaining cost. Look at the path: it skipped a cheaper route.'],
+  'nopath':['No path','The frontier ran out: every reachable cell (blue) was explored and the goal was not among them.'],
+};
+function lessons(){
+  const opt=App.opt;
+  for(const p of App.panels){const S=p.search;if(!S.done)continue;const a=S.algo;
+    if(!S.found){card('nopath');continue}
+    const worse=S.cost>opt+1e-6;
+    if((a==='bfs'||a==='bibfs')&&worse&&S.path.some(i=>App.world.cells[i]===T.MUD||App.world.cells[i]===T.WATER))card('bfs-mud');
+    else if(a==='dfs'&&S.cost>opt*1.25)card('dfs');
+    else if(a==='greedy'&&worse)card('greedy');
+    else if((a==='astar'||a==='wastar'||a==='biastar')&&worse){
+      const why=App.set.heur==='over3'?'“Overestimate ×3” guesses 3× too far.':a==='wastar'&&App.set.w>1?`w = ${App.set.w} inflates the guess.`:App.set.heur==='manhattan'&&App.set.moves8?'With diagonal moves, Manhattan distance overestimates: a diagonal step costs √2, not 2.':'';
+      card('inadmissible',why)}
+  }
+}
+function card(key,extra){
+  if(App.shown.has(key))return;App.shown.add(key);
+  const[t,b]=CARD[key],el=document.createElement('div');el.className='card tcard';
+  el.innerHTML=`<button class="x" aria-label="Dismiss">×</button><b>${t}</b>${b}${extra?' '+extra:''}`;
+  el.querySelector('.x').onclick=()=>el.remove();
+  const box=$('cards');box.appendChild(el);while(box.children.length>2)box.firstChild.remove();
+  setTimeout(()=>{if(el.isConnected)el.remove()},16000);
+}
+
+// ---------- maps ----------
+function buildMapSel(){
+  const s=$('mapSel');s.innerHTML='';
+  for(const cat of CATS){const og=document.createElement('optgroup');og.label=cat;ALL_ENTRIES.filter(e=>e.category===cat).forEach(e=>{const o=document.createElement('option');o.value=e.id;o.textContent=e.name;og.appendChild(o)});s.appendChild(og)}
+}
+function updateMapSel(){
+  const s=$('mapSel');s.value=App.entry.id;const o=s.selectedOptions[0];if(o)o.textContent=App.entry.name+(App.edited?' (edited)':'');
+  s.title=App.entry.lesson;$('lessonTxt').innerHTML='<b>This map:</b> '+App.entry.lesson;
+  $('mazeOpts').hidden=!App.entry.generator;
+  const c=App.entry.compare;$('cmpChip').textContent='⚔ '+c.map(a=>ALGOS[a].name.replace(' best-first','')).join(' vs ');
+  ALL_ENTRIES.forEach(e=>{if(e!==App.entry){const op=[...s.options].find(o=>o.value===e.id);if(op)op.textContent=e.name}});
+}
+function loadEntry(id,opts={}){
+  const e=entryById(id)||entryById('single-wall');App.entry=e;App.edited=false;App.shown.clear();
+  App.world=worldFromEntry(e,App.seed,App.size);App.caches.clear();$('cards').innerHTML='';
+  updateMapSel();layout();if(!opts.noRestart)restart(true);
+}
+function saveHash(){
+  const W=App.world,xy=i=>(i%W.w)+','+Math.floor(i/W.w);
+  let h='lib='+App.entry.id;if(App.entry.generator)h+='&seed='+App.seed+'&size='+App.size;
+  if(App.edited)h+='&w='+W.w+'&h='+W.h+'&s='+xy(W.start)+'&g='+xy(W.goal)+'&m='+encodeGrid(W.cells);
+  history.replaceState(null,'','#'+h);
+}
+function loadHash(){
+  const q=new URLSearchParams(location.hash.slice(1));if(!q.get('lib'))return false;
+  if(q.get('seed'))App.seed=Math.max(1,parseInt(q.get('seed'))||1);if(q.get('size')&&/^\d+x\d+$/.test(q.get('size')))App.size=q.get('size');$('seed').value=App.seed;$('mazeSize').value=App.size;
+  loadEntry(q.get('lib'),{noRestart:true});
+  if(q.get('m')){try{const w=+q.get('w'),h=+q.get('h');if(!(w>1&&h>1&&w*h<=40000))throw 0;const cells=decodeGrid(q.get('m'),w*h);const[sx,sy]=q.get('s').split(',').map(Number),[gx,gy]=q.get('g').split(',').map(Number);
+    App.world=makeWorld(w,h,cells,[sx,sy],[gx,gy]);App.edited=true;App.caches.clear();updateMapSel();layout()}catch(err){toast('Could not read the shared map')}}
+  return true;
+}
+function toast(t){const el=$('toast');el.textContent=t;el.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.display='none',1800)}
+
+// ---------- panels & race ----------
+function setPanels(algos){
+  App.panels=algos.map(a=>new Panel(a));const st=$('stage');st.innerHTML='';App.panels.forEach(p=>st.appendChild(p.el));
+  if(App.race&&App.panels.length<4){const b=document.createElement('button');b.className='btn addp';b.textContent='+ panel';b.onclick=()=>{const used=App.panels.map(p=>p.algo);setPanels([...used,ALGO_ORDER.find(a=>!used.includes(a))||'astar'])};st.appendChild(b)}
+  App.panels.forEach(p=>p.el.querySelector('.x').style.display=App.race&&App.panels.length>2?'':'none');
+  App.focus=Math.min(App.focus,App.panels.length-1);updateWControls();layout();restart(true);
+}
+function removePanel(p){setPanels(App.panels.filter(q=>q!==p).map(q=>q.algo))}
+function setRace(on,algos){
+  App.race=on;$('raceBtn').classList.toggle('on',on);
+  if(on)setPanels(algos||['bfs','dijkstra','greedy','astar']);else setPanels([App.panels[App.focus]?.algo||'astar']);
+}
+function updateWControls(){const any=App.panels.some(p=>p.algo==='wastar');$('wGrp').hidden=!any;
+  const pl=ALGO_ORDER.filter(a=>ALGOS[a].pri).map(a=>`<span class="pl ${App.panels.some(p=>p.algo===a||(ALGOS[p.algo].inner===a))?'hi':''}">${({greedy:'Greedy',wastar:'W-A*'}[a]||ALGOS[a].name).padEnd(9)}priority = ${ALGOS[a].pri}</span>`).join('');$('prioLines').innerHTML=pl}
+
+// ---------- toolbar ----------
+function buildBrushes(){
+  const P=pal(),seg=$('brushSeg'),items=[[T.WALL,'Wall','',P.wall],[T.EMPTY,'Empty','1',P.empty],[T.GRASS,'Grass','1',P.grass],[T.MUD,'Mud','5',P.mud],[T.WATER,'Water','10',P.water]];
+  seg.innerHTML=items.map(([v,n,c,col])=>`<button data-v="${v}" class="${App.brush===v?'on':''}" title="${n}${c?' (costs '+c+' to enter)':' (blocks)'}"><span class="sw" style="background:${col}"></span>${n}${c?`<span class="lbl hide-sm">${c}</span>`:''}</button>`).join('');
+  seg.querySelectorAll('button').forEach(b=>b.onclick=()=>{App.brush=+b.dataset.v;buildBrushes()});
+}
+function drawLegend(){const P=pal(),[r,g,b]=P.visited;$('legend').innerHTML=`<span><i style="background:rgba(${r},${g},${b},.6)"></i>visited</span><span><i style="background:${P.frontier};border:1px solid ${P.frontierEdge}"></i>frontier</span><span><i style="background:${P.path}"></i>path</span><span><i style="background:${P.start};border-radius:50%"></i>start</span><span><i style="background:${P.goal};transform:rotate(45deg) scale(.8)"></i>goal</span>`}
+
+function init(){
+  setTheme(store.get('pf-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+  buildMapSel();buildBrushes();
+  $('pqBox').open=innerWidth>=1100;
+  $('themeBtn').onclick=()=>{setTheme(App.theme==='dark'?'light':'dark');store.set('pf-theme',App.theme)};
+  $('mapSel').onchange=e=>{loadEntry(e.target.value);history.replaceState(null,'',location.pathname+location.search)};
+  $('cmpChip').onclick=()=>setRace(true,App.entry.compare.slice());
+  $('seed').onchange=()=>{App.seed=Math.max(1,parseInt($('seed').value)||1);loadEntry(App.entry.id);saveHash()};
+  $('dice').onclick=()=>{App.seed=1+Math.floor(Math.random()*99999);$('seed').value=App.seed;loadEntry(App.entry.id);saveHash()};
+  $('mazeSize').onchange=()=>{App.size=$('mazeSize').value;loadEntry(App.entry.id);saveHash()};
+  $('heur').onchange=()=>{App.set.heur=$('heur').value;restart(true)};
+  $('wSl').oninput=()=>{App.set.w=+$('wSl').value;$('wVal').textContent=App.set.w;recomputeInstant()};$('wSl').onchange=()=>lessons();
+  $('movesSeg').querySelectorAll('button').forEach(b=>b.onclick=()=>{App.set.moves8=b.dataset.v==='8';$('movesSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));restart(true)});
+  $('tie').onchange=()=>{App.set.tieG=$('tie').checked;restart(true)};
+  $('playBtn').onclick=togglePlay;$('stepBtn').onclick=stepOnce;$('restartBtn').onclick=()=>{App.panels.forEach(p=>p.reset());App.playing=false;updatePlayBtn();App.dirty=true};
+  $('raceBtn').onclick=()=>setRace(!App.race);
+  $('shareBtn').onclick=async()=>{saveHash();try{await navigator.clipboard.writeText(location.href);toast('Link copied')}catch(e){toast('Copy the address bar to share')}};
+  $('resetBtn').onclick=()=>{loadEntry(App.entry.id);history.replaceState(null,'',location.pathname+location.search)};
+  addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea'))return;if(e.key===' '){e.preventDefault();togglePlay()}else if(e.key==='ArrowRight'){e.preventDefault();stepOnce()}});
+  let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(layout,80)});
+  $('pqBox').addEventListener('toggle',()=>renderPQ());
+  App.panels=[new Panel('astar')];$('stage').appendChild(App.panels[0].el);
+  if(!loadHash())loadEntry('single-wall',{noRestart:true});
+  setPanels(['astar']);
+  requestAnimationFrame(frame);
+  if(/[?&]debug\b/.test(location.search))runDebug();
+}
+
+// ================= ?debug: correctness & speed checks =================
+function runDebug(){
+  const box=$('debug');box.hidden=false;box.innerHTML='Running checks…';
+  setTimeout(()=>{
+    const rows=[],res={maps:[],allPass:true,inadmissibleNonOptimal:[],dragMs:0};
+    const entries=[...LIB,...GEN_ENTRIES.flatMap(g=>[1,2].map(seed=>({...g,seed})))];
+    for(const e of entries){for(const moves8 of[false,true]){
+      const world=worldFromEntry(e,e.seed||1,'41x25');const ref=bruteForce(world,moves8);
+      const set=h=>({heur:h,moves8,w:1,tieG:false});const run=(a,h,tie)=>{const s=makeSearch(world,a,{...set(h),tieG:!!tie});s.runAll();return s.found?s.cost:Infinity};
+      const hs=moves8?['zero','euclid','octile']:['zero','manhattan','euclid','octile'];
+      const got={dijkstra:run('dijkstra','zero')};hs.forEach(h=>{got['A*/'+h]=run('astar',h);got['A*/'+h+'/tie']=run('astar',h,true)});got['biA*/'+hs[hs.length-1]]=run('biastar',hs[hs.length-1]);
+      const ok=Object.values(got).every(v=>Math.abs(v-ref)<1e-6||(v===Infinity&&ref===Infinity));
+      const over=run('astar','over3');const nonOpt=over>ref+1e-6;if(nonOpt)res.inadmissibleNonOptimal.push(e.id+(moves8?'/8':'/4'));
+      res.allPass=res.allPass&&ok;res.maps.push({id:e.id,moves8,ref,ok});
+      rows.push(`<tr><td>${e.name}${e.seed?' #'+e.seed:''}</td><td>${moves8?8:4}</td><td>${fmt(ref)}</td><td>${fmt(got.dijkstra)}</td><td>${Object.keys(got).length-1} A* variants</td><td class="${ok?'ok':'bad'}">${ok?'PASS':'FAIL'}</td><td>${fmt(over)}${nonOpt?' <span class="bad">✗</span>':''}</td></tr>`);
+    }}
+    // drag timing: full recompute of 4 algorithms + optimum on the 100×60 map
+    const big=worldFromEntry(entryById('wall-next-door'));const set={heur:'octile',moves8:true,w:2,tieG:false};const t0=performance.now(),K=30;
+    for(let k=0;k<K;k++){big.goal=(30+(k%10)-5)*100+54;optimalCost(big,true);for(const a of['bfs','dijkstra','greedy','astar']){const s=makeSearch(big,a,set);s.runAll()}}
+    res.dragMs=(performance.now()-t0)/K;window.__debug=res;
+    box.innerHTML=`<b>Debug checks</b>: Dijkstra, A* (admissible heuristics, both tie-breaks) and bidirectional A* vs a brute-force reference.<br>
+      All pass: <b class="${res.allPass?'ok':'bad'}">${res.allPass}</b> · Inadmissible ×3 non-optimal on: <b>${res.inadmissibleNonOptimal.length}</b> map/move combos · Drag recompute on 100×60 (4 algorithms + optimum): <b>${res.dragMs.toFixed(1)} ms</b>
+      <table><tr><th>map</th><th>moves</th><th>brute force</th><th>Dijkstra</th><th>checked</th><th>result</th><th>A* ×3</th></tr>${rows.join('')}</table>`;
+  },50);
+}
+init();
+</script>
+</body>
+</html>
