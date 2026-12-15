@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polar Repeater</title>
+<meta name="description" content="Draw something, wrap it around a point, then wrap the result again. And again. Draw on either side and watch the other follow.">
+<meta name="keywords" content="maths, polar coordinates, drawing, education">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@600&display=swap">
+<style>
+:root{color-scheme:light dark;
+ --desk:light-dark(#eef0f4,#0b0c14);--sheet:light-dark(#ffffff,#141626);--ink:light-dark(#14110f,#e9eaf2);
+ --mute:light-dark(#5f6470,#9aa0b4);--line:light-dark(#dde0e6,#262a40);--soft:light-dark(#f1f3f7,#1b1e31);
+ --acc:light-dark(#1d2bd8,#8b95ff);--onacc:light-dark(#ffffff,#0b0c14);
+ --shadow:light-dark(0 8px 24px rgb(20 24 40/.06),0 0 0 transparent)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--desk);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Spectral,Georgia,serif;font-weight:600;line-height:1.1;margin:0}
+h1{font-size:clamp(24px,3vw,30px)}h2{font-size:20px}
+.wrap{max-width:clamp(760px,calc((100vh - 330px)*2 + 80px),1320px);margin:0 auto;padding:clamp(14px,2vw,22px) 14px 64px}
+.top,.row,.ch{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.top{justify-content:space-between;margin-bottom:14px}
+.ch{min-height:40px}.sp{margin-left:auto}
+button,select{font:500 14px Inter,system-ui,sans-serif;height:40px;padding:0 13px;border:1px solid var(--line);border-radius:9px;background:var(--sheet);color:var(--ink);cursor:pointer;transition:border-color .15s}
+button:hover,select:hover{border-color:var(--acc)}
+button:disabled{opacity:.4;cursor:default;border-color:var(--line)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.go{background:var(--acc);color:var(--onacc);border-color:var(--acc);font-weight:600;padding:0 18px}
+.ghost,.ghost:disabled{background:transparent;border-color:transparent;color:var(--mute)}
+.i{width:30px;height:30px;padding:0;border-radius:50%;font:italic 600 15px Spectral,Georgia,serif;color:var(--mute);background:var(--soft)}
+.seg{display:inline-flex;padding:3px;gap:2px;background:var(--soft);border:1px solid var(--line);border-radius:11px}
+.seg button{width:38px;height:34px;padding:0;border:0;background:transparent;border-radius:8px;font-size:16px}
+.seg button[aria-pressed=true]{background:var(--sheet);box-shadow:0 1px 3px rgb(0 0 0/.15);color:var(--acc)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.card{background:var(--sheet);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:14px}
+.wide{grid-column:1/-1}
+.fig{position:relative;aspect-ratio:1;margin:10px 0;border-radius:10px;overflow:hidden;background:var(--soft);touch-action:none;cursor:crosshair;box-shadow:0 0 0 1px var(--line);user-select:none;-webkit-user-select:none}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.dot{position:absolute;width:16px;height:16px;margin:-8px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 2px #1d2bd8;pointer-events:none}
+.edge{position:absolute;background:var(--acc);pointer-events:none;border-radius:3px}
+.edge[data-e="0"]{left:0;right:0;bottom:0;height:5px}.edge[data-e="1"]{left:0;right:0;top:0;height:5px}
+.edge[data-e="2"]{left:0;top:0;bottom:0;width:5px}.edge[data-e="3"]{right:0;top:0;bottom:0;width:5px}
+.lbl{font-size:13px;color:var(--mute);display:inline-flex;align-items:center;gap:8px}
+.lbl input[type=range]{width:100px;accent-color:var(--acc)}
+.lbl input[type=checkbox]{width:18px;height:18px;accent-color:var(--acc)}
+.sw{width:30px;height:30px;padding:0;border-radius:50%;border:1px solid rgb(128 128 128/.5);background:var(--c)}
+.sw[aria-pressed=true]{outline:2px solid var(--acc);outline-offset:2px}
+#custom{width:34px;height:32px;padding:0;border:0;background:none;cursor:pointer}
+.strip{display:flex;gap:10px;overflow-x:auto;padding:3px}
+.strip button{flex:none;height:auto;padding:5px 5px 2px;font-size:12px;color:var(--mute)}
+.strip button[aria-current=step]{border-color:var(--acc);color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.strip canvas{display:block;width:84px;height:84px;border-radius:6px;background:var(--soft)}
+#nogl{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--mute)}
+[popover]{max-width:min(520px,calc(100vw - 32px));max-height:80vh;overflow:auto;border:1px solid var(--line);border-radius:16px;padding:22px 24px;background:var(--sheet);color:var(--ink);box-shadow:0 24px 64px rgb(0 0 0/.25)}
+[popover]::backdrop{background:rgb(10 12 24/.35)}
+[popover] p{margin:10px 0}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.card{padding:11px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+ <div class="row"><h1>Polar repeater</h1><button class="i" popovertarget="about" aria-label="How it works">i</button></div>
+ <div class="row">
+  <select id="example" aria-label="Start from an example">
+   <option value="">Examples…</option><option value="town">Little town</option><option value="diagonal">Diagonals</option>
+   <option value="rows">Horizontal stripes</option><option value="cols">Vertical stripes</option><option value="check">Checkerboard</option>
+  </select>
+  <label class="lbl"><input type="checkbox" id="gridOn">Grid</label>
+ </div>
+</header>
+<main class="grid">
+ <section class="card">
+  <div class="ch"><h2>Drawing</h2><button id="undo" class="ghost sp" disabled>Undo</button><button id="clear" class="ghost">Clear</button></div>
+  <div class="fig" id="sfig"><canvas id="src" width="1024" height="1024" aria-label="Drawing canvas"></canvas><i class="dot" id="sdot" hidden></i></div>
+  <div class="row"><span class="row" id="swatches" role="group" aria-label="Colour"></span><input type="color" id="custom" value="#8e44ad" aria-label="Custom colour">
+   <label class="lbl">Brush <input type="range" id="size" min="4" max="120" value="26"></label></div>
+ </section>
+ <section class="card">
+  <div class="ch"><h2 id="title">Wrapped once</h2><button id="save" class="ghost sp">Save PNG</button></div>
+  <div class="fig" id="rfig"><canvas id="out" aria-label="Polar result, you can draw here too"></canvas><i class="edge" id="edge" hidden></i><i class="dot" id="rdot" hidden></i><div id="nogl" hidden>This doodle needs WebGL 2, which this browser does not offer.</div></div>
+  <div class="row"><button id="go" class="go">Wrap again</button><button id="back">Unwrap</button>
+   <span class="lbl sp">Centre <span class="seg" id="edges" role="group" aria-label="Edge that becomes the centre">
+    <button data-e="0" aria-pressed="true" aria-label="Bottom edge" title="Bottom edge">↓</button><button data-e="1" aria-pressed="false" aria-label="Top edge" title="Top edge">↑</button><button data-e="2" aria-pressed="false" aria-label="Left edge" title="Left edge">←</button><button data-e="3" aria-pressed="false" aria-label="Right edge" title="Right edge">→</button></span></span></div>
+ </section>
+ <section class="card wide"><div class="strip" id="strip" aria-label="Steps"></div></section>
+</main>
+</div>
+<div popover id="about">
+ <h2>What happens when you wrap</h2>
+ <p>One edge of the image is squeezed into a single point, and the two sides next to it are bent round until they meet. With the bottom edge as centre:</p>
+ <p><b>height → distance from the centre</b> (r = y)<br><b>left to right → angle</b> (θ = 2πx, clockwise, the seam at the bottom)</p>
+ <p>So horizontal lines become circles, vertical lines become rays and a diagonal becomes a spiral. Turn on the grid to see it.</p>
+ <p>Wrapping again treats the finished disc, with its empty corners, as the next flat image. Pick another edge with the arrows to steer it.</p>
+ <p>You can draw on the wrapped side too. Each pixel there is traced back through every step to your original drawing, so nothing gets blurrier along the way.</p>
+ <button popovertarget="about" popovertargetaction="hide">Close</button>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id),N=1024,MAX=10,TAU=2*Math.PI;
+const COS=[1,-1,0,0],SIN=[0,0,1,-1]; // turns edge 0..3 (bottom, top, left, right) to the bottom
+const COLORS=['#1b1b1f','#e0442b','#f59e0b','#2f9e5b','#2678d9','#8e5a34','#ffffff'];
+const NAMES=['Black','Red','Orange','Green','Blue','Brown','White (erase)'];
+const art=document.createElement('canvas');art.width=art.height=N;
+const a=art.getContext('2d'),s=$('src').getContext('2d'),out=$('out');
+let steps=[0],edge=0,color=COLORS[0],undo=[],morph=1,anim=0,queued=0,thumbsDirty=true;
+
+/* ---------- the maps (y up, unit square) ---------- */
+const rot=(p,e,d)=>{const x=p.x-.5,y=p.y-.5,c=COS[e],n=SIN[e]*d;return{x:c*x-n*y+.5,y:n*x+c*y+.5}};
+function toSource(p){ // a point in the result -> the drawing, or null when it is off the paper
+ for(let i=steps.length-1;i>=0;i--){
+  const q=rot(p,steps[i],1),x=q.x-.5,y=q.y-.5,r=2*Math.hypot(x,y);if(r>1)return null;
+  p=rot({x:.5+Math.atan2(x,y)/TAU,y:r},steps[i],-1)}
+ return p.x<0||p.x>1||p.y<0||p.y>1?null:p}
+function toResult(p){
+ for(const e of steps){const q=rot(p,e,1),f=(q.x-.5)*TAU,r=q.y/2;p=rot({x:.5+r*Math.sin(f),y:.5+r*Math.cos(f)},e,-1)}
+ return p}
+// Halfway shapes: a strip bent through t of a full turn while its inner edge shrinks to a point.
+function bend(t){
+ const r0=(1-t)/(TAU*t),h=1-.5*t,cy=.5*t-r0;let x0=9,x1=-9,y0=9,y1=-9;
+ for(let i=0;i<=64;i++)for(const r of[r0,r0+h]){const f=(i/64-.5)*TAU*t,x=.5+r*Math.sin(f),y=cy+r*Math.cos(f);
+  x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+ return{b:[t,r0,h,cy],v:[(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)]}}
+
+/* ---------- WebGL ---------- */
+const VS=`#version 300 es
+void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`;
+const FS=`#version 300 es
+precision highp float;
+uniform sampler2D tex;uniform float size;uniform int n,ss;uniform int edges[${MAX}];uniform vec4 bendB;uniform vec3 view;
+out vec4 col;
+const float TAU=6.283185307;
+mat2 turn(int e){return e==0?mat2(1,0,0,1):e==1?mat2(-1,0,0,-1):e==2?mat2(0,1,-1,0):mat2(0,-1,1,0);}
+vec4 trace(vec2 p,float px){
+ mat2 J=mat2(px,0,0,px);                      // Jacobian of the whole chain: picks the right mip level
+ for(int i=n-1;i>=0;i--){
+  mat2 R=turn(edges[i]);p=R*(p-.5);J=R*J;
+  vec4 b=vec4(1,0,.5,.5);vec3 w=vec3(.5,.5,1);
+  if(i==n-1){b=bendB;w=view;}
+  vec2 d=p*w.z+w.xy-vec2(.5,b.w);J*=w.z;
+  float r=max(length(d),1e-7);
+  vec2 q=vec2(atan(d.x,d.y)/(TAU*b.x),(r-b.y)/b.z-.5);
+  if(abs(q.x)>.5||abs(q.y)>.5)return vec4(0);
+  vec2 gu=vec2(d.y,-d.x)/(r*r*TAU*b.x),gv=d/(r*b.z);
+  J=mat2(dot(gu,J[0]),dot(gv,J[0]),dot(gu,J[1]),dot(gv,J[1]));
+  mat2 B=transpose(R);p=B*q+.5;J=B*J;
+ }
+ return vec4(textureGrad(tex,p,J[0],J[1]).rgb,1);
+}
+void main(){vec4 c=vec4(0);float k=float(ss);
+ for(int i=0;i<ss*ss;i++){vec2 o=(vec2(i%ss,i/ss)+.5)/k;c+=trace((floor(gl_FragCoord.xy)+o)/size,1./(size*k));}
+ col=c/(k*k);}`;
+let gl,U;
+function initGL(){
+ gl=out.getContext('webgl2',{alpha:true,antialias:false});if(!gl)return false;
+ const pr=gl.createProgram();
+ for(const[t,src]of[[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]]){const sh=gl.createShader(t);gl.shaderSource(sh,src);gl.compileShader(sh);
+  if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)&&!gl.isContextLost())console.error(gl.getShaderInfoLog(sh));gl.attachShader(pr,sh)}
+ gl.linkProgram(pr);gl.useProgram(pr);gl.bindVertexArray(gl.createVertexArray());
+ U={};for(const u of['size','n','ss','edges','bendB','view'])U[u]=gl.getUniformLocation(pr,u);
+ gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+ const x=gl.getExtension('EXT_texture_filter_anisotropic');
+ if(x)gl.texParameterf(gl.TEXTURE_2D,x.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(x.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+ return true}
+function render(size,n,t,ss){
+ const{b,v}=bend(t);gl.viewport(0,0,size,size);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+ gl.uniform1f(U.size,size);gl.uniform1i(U.n,n);gl.uniform1i(U.ss,ss);
+ gl.uniform1iv(U.edges,Int32Array.from({length:MAX},(_,i)=>steps[i]||0));
+ gl.uniform4fv(U.bendB,b);gl.uniform3fv(U.view,v);gl.drawArrays(gl.TRIANGLES,0,3)}
+
+/* ---------- drawing to screen ---------- */
+let texDirty=true;
+function paintSource(){
+ s.drawImage(art,0,0);
+ if($('gridOn').checked){s.lineWidth=5;for(let i=0;i<=8;i++){const k=i*N/8;
+  s.strokeStyle='#2678d9';s.beginPath();s.moveTo(k,0);s.lineTo(k,N);s.stroke();
+  s.strokeStyle='#e0442b';s.beginPath();s.moveTo(0,k);s.lineTo(N,k);s.stroke()}}}
+function frame(){
+ queued=0;
+ if(texDirty)paintSource();
+ if(!gl||gl.isContextLost())return;
+ if(texDirty){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,$('src'));gl.generateMipmap(gl.TEXTURE_2D);texDirty=false;thumbsDirty=true}
+ const W=Math.max(168,Math.min(1400,Math.round(out.clientWidth*(devicePixelRatio||1))));
+ if(out.width!==W)out.width=out.height=W;
+ if(thumbsDirty&&!anim){[...$('strip').querySelectorAll('canvas')].forEach((c,i)=>{render(168,i,1,2);
+  const g=c.getContext('2d');g.clearRect(0,0,168,168);g.drawImage(out,0,W-168,168,168,0,0,168,168)});thumbsDirty=false}
+ render(W,steps.length,morph,anim?2:3)}
+function redraw(){if(!queued)queued=requestAnimationFrame(frame)}
+const COUNT=['Not wrapped yet','Wrapped once','Wrapped twice'];
+function ui(){
+ const n=steps.length,st=$('strip');
+ $('title').textContent=COUNT[n]||`Wrapped ${n} times`;$('go').textContent=n?'Wrap again':'Wrap';
+ $('go').disabled=n>=MAX;$('back').disabled=!n;$('undo').disabled=!undo.length;
+ while(st.children.length>n+1)st.lastChild.remove();
+ while(st.children.length<=n){const k=st.children.length,b=document.createElement('button'),c=document.createElement('canvas');
+  c.width=c.height=168;b.append(c,k?String(k):'Drawing');b.setAttribute('aria-label',k?`Go back to step ${k}`:'Go back to the drawing');
+  b.onclick=()=>{finish();if(k<steps.length){steps.length=k;ui();}};st.append(b)}
+ [...st.children].forEach((b,i)=>i===n?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current'));
+ st.scrollLeft=1e5;hideDots();thumbsDirty=true;redraw()}
+
+/* ---------- wrapping, animated ---------- */
+let onEnd=null;
+function finish(){if(!anim)return;cancelAnimationFrame(anim);anim=0;morph=1;const f=onEnd;onEnd=null;f&&f()}
+function play(from,to,end){
+ onEnd=end;
+ if(matchMedia('(prefers-reduced-motion:reduce)').matches){anim=1;finish();redraw();return}
+ const t0=performance.now();
+ const tick=now=>{const u=Math.min(1,Math.max(0,(now-t0)/1100)),e=u*u*(3-2*u);
+  morph=Math.max(.002,from+(to-from)*e);
+  if(u>=1){finish();redraw();return}
+  anim=requestAnimationFrame(tick);redraw()};
+ morph=Math.max(.002,from);anim=requestAnimationFrame(tick)}
+$('go').onclick=()=>{finish();if(steps.length>=MAX)return;steps.push(edge);ui();play(0,1);$('edge').hidden=true};
+$('back').onclick=()=>{finish();if(!steps.length)return;play(1,0,()=>{steps.pop();ui()})};
+$('edges').onclick=e=>{const b=e.target.closest('button');if(!b)return;edge=+b.dataset.e;
+ for(const x of $('edges').children)x.setAttribute('aria-pressed',x===b);showEdge()};
+let edgeT;function showEdge(){$('edge').dataset.e=edge;$('edge').hidden=false;clearTimeout(edgeT);edgeT=setTimeout(()=>$('edge').hidden=true,1500)}
+$('go').onpointerenter=()=>{if(steps.length<MAX)showEdge()};
+
+/* ---------- brush, on either side ---------- */
+function snapshot(){const c=document.createElement('canvas');c.width=c.height=N;c.getContext('2d').drawImage(art,0,0);undo.push(c);if(undo.length>15)undo.shift();$('undo').disabled=false}
+function line(p,q){a.strokeStyle=color;a.lineWidth=+$('size').value;a.lineCap='round';a.beginPath();a.moveTo(p.x*N,(1-p.y)*N);a.lineTo(q.x*N,(1-q.y)*N+.01);a.stroke();texDirty=true;redraw()}
+function at(fig,e){const r=fig.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width,y:1-(e.clientY-r.top)/r.height}}
+function place(d,p){d.hidden=!p;if(p){d.style.left=p.x*100+'%';d.style.top=(1-p.y)*100+'%'}}
+function hideDots(){$('sdot').hidden=$('rdot').hidden=true}
+function brush(fig,wrapped){
+ let id=null,last=null;
+ const seg=(p,q)=>{
+  if(!wrapped)return line(p,q);
+  // Follow the stroke in small steps; a big jump in the drawing means it crossed the seam.
+  const k=Math.max(1,Math.ceil(Math.hypot(q.x-p.x,q.y-p.y)*400));let prev=toSource(p);
+  for(let i=0;i<=k;i++){const c=toSource({x:p.x+(q.x-p.x)*i/k,y:p.y+(q.y-p.y)*i/k});
+   if(c)line(prev&&Math.hypot(c.x-prev.x,c.y-prev.y)<.2?prev:c,c);prev=c}};
+ fig.onpointerdown=e=>{if(id!==null||e.button)return;finish();if(wrapped&&!gl)return;id=e.pointerId;fig.setPointerCapture(id);snapshot();last=at(fig,e);seg(last,last);e.preventDefault()};
+ fig.onpointermove=e=>{
+  const p=at(fig,e);
+  if(!anim){const q=wrapped?toSource(p):p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1?toResult(p):null;place($(wrapped?'sdot':'rdot'),q)}
+  if(e.pointerId!==id)return;
+  const ev=e.getCoalescedEvents?.()||[];for(const c of ev.length?ev:[e]){const q=at(fig,c);seg(last,q);last=q}};
+ fig.onpointerup=fig.onpointercancel=e=>{if(e.pointerId===id){id=null;if(e.pointerType!=='mouse')hideDots()}};
+ fig.onpointerleave=()=>{if(id===null)hideDots()}}
+brush($('sfig'),false);brush($('rfig'),true);
+
+COLORS.forEach((c,i)=>{const b=document.createElement('button');b.className='sw';b.style.setProperty('--c',c);b.title=NAMES[i];b.setAttribute('aria-label',NAMES[i]);b.setAttribute('aria-pressed',!i);b.onclick=()=>pick(c,b);$('swatches').append(b)});
+function pick(c,b){color=c;for(const x of $('swatches').children)x.setAttribute('aria-pressed',x===b)}
+$('custom').oninput=e=>pick(e.target.value);
+$('undo').onclick=()=>{const c=undo.pop();if(!c)return;a.drawImage(c,0,0);texDirty=true;$('undo').disabled=!undo.length;redraw()};
+$('clear').onclick=()=>{snapshot();blank();redraw()};
+$('gridOn').onchange=()=>{texDirty=true;redraw()};
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'){e.preventDefault();$('undo').click()}});
+$('save').onclick=()=>{if(!gl)return;finish();frame();out.width=out.height=2048;render(2048,steps.length,1,3);
+ out.toBlob(b=>{const l=document.createElement('a');l.href=URL.createObjectURL(b);l.download=`polar-${steps.length}.png`;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),5000)});redraw()};
+
+/* ---------- examples ---------- */
+function blank(c='#ffffff'){a.fillStyle=c;a.fillRect(0,0,N,N);texDirty=true}
+const box=(c,x,y,w,h)=>{a.fillStyle=c;a.fillRect(x,y,w,h)},disc=(c,x,y,r)=>{a.fillStyle=c;a.beginPath();a.arc(x,y,r,0,TAU);a.fill()};
+const EX={
+ town(){blank('#cfe8f7');box('#57a867',0,640,N,384);box('#8e5a34',0,800,N,224);box('#f59e0b',0,930,N,94);
+  disc('#f7c331',800,170,70);
+  for(const[x,y]of[[190,170],[540,260]]){disc('#fff',x,y,42);disc('#fff',x+50,y-18,52);disc('#fff',x+105,y,42);a.fillRect(x,y,105,42)}
+  for(const[x,w,h,c,r]of[[90,130,150,'#e0442b','#7a2417'],[330,110,220,'#f4e3c1','#2678d9'],[590,150,130,'#2678d9','#1b2c55'],[840,110,180,'#f59e0b','#8e5a34']]){
+   box(c,x,640-h,w,h);a.fillStyle=r;a.beginPath();a.moveTo(x-16,640-h);a.lineTo(x+w/2,570-h);a.lineTo(x+w+16,640-h);a.fill();
+   box('#fff8dc',x+18,662-h,28,32);box('#fff8dc',x+w-46,662-h,28,32);box('#3b2a20',x+w/2-14,588,28,52)}
+  for(const x of[30,272,500,795,995]){box('#6b4226',x-7,570,14,70);disc('#2f7d4a',x,550,38)}},
+ diagonal(){blank();const C=['#e0442b','#f59e0b','#2f9e5b','#2678d9'];a.lineWidth=60;for(let i=-4;i<4;i++){a.strokeStyle=C[(i+4)%4];a.beginPath();a.moveTo(i*256-64,N+64);a.lineTo(i*256+N+64,-64);a.stroke()}},
+ rows(){blank();for(let i=0;i<8;i++)box(i%2?'#ffffff':'#2678d9',0,i*128,N,128)},
+ cols(){blank();for(let i=0;i<16;i++)box(i%2?'#ffffff':'#e0442b',i*64,0,64,N)},
+ check(){blank();for(let i=0;i<8;i++)for(let j=0;j<8;j++)if((i+j)%2)box('#1b1b1f',i*128,j*128,128,128)}};
+$('example').onchange=e=>{const f=EX[e.target.value];if(f){snapshot();f();redraw()}e.target.value=''};
+
+if(!initGL()){gl=null;$('nogl').hidden=false}
+out.addEventListener('webglcontextlost',e=>e.preventDefault());
+out.addEventListener('webglcontextrestored',()=>{initGL();texDirty=true;redraw()});
+new ResizeObserver(redraw).observe(out);
+EX.town();ui();
+}
+</script>
+</body>
+</html>
