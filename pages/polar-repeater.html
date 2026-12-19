@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Polar Repeater</title>
-<meta name="description" content="Draw something, wrap it around a point, then wrap the result again. And again. Draw on either side and watch the other follow.">
+<meta name="description" content="Draw something, then bend it again and again: polar wrap, Droste spiral, complex powers and the cat map. Draw on either side and watch the other follow.">
 <meta name="keywords" content="maths, polar coordinates, drawing, education">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@600&display=swap">
@@ -32,6 +32,7 @@ button:disabled{opacity:.4;cursor:default;border-color:var(--line)}
 .i{width:30px;height:30px;padding:0;border-radius:50%;font:italic 600 15px Spectral,Georgia,serif;color:var(--mute);background:var(--soft)}
 .seg{display:inline-flex;padding:3px;gap:2px;background:var(--soft);border:1px solid var(--line);border-radius:11px}
 .seg button{width:38px;height:34px;padding:0;border:0;background:transparent;border-radius:8px;font-size:16px}
+.seg.wide-seg button{width:auto;padding:0 14px;font-size:14px}
 .seg button[aria-pressed=true]{background:var(--sheet);box-shadow:0 1px 3px rgb(0 0 0/.15);color:var(--acc)}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .card{background:var(--sheet);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:14px}
@@ -74,50 +75,72 @@ button:disabled{opacity:.4;cursor:default;border-color:var(--line)}
 <main class="grid">
  <section class="card">
   <div class="ch"><h2>Drawing</h2><button id="undo" class="ghost sp" disabled>Undo</button><button id="clear" class="ghost">Clear</button></div>
-  <div class="fig" id="sfig"><canvas id="src" width="1024" height="1024" aria-label="Drawing canvas"></canvas><canvas class="ov"></canvas><i class="dot" id="sdot" hidden></i></div>
+  <div class="fig" id="sfig"><canvas id="src" width="987" height="987" aria-label="Drawing canvas"></canvas><canvas class="ov"></canvas><i class="dot" id="sdot" hidden></i></div>
   <div class="row"><span class="seg tools" id="tools" role="group" aria-label="Tool"><button data-t="brush" aria-pressed="true" title="Brush" aria-label="Brush">✎</button><button data-t="rect" aria-pressed="false" title="Solid rectangle (Shift: square)" aria-label="Solid rectangle">■</button><button data-t="ellipse" aria-pressed="false" title="Solid ellipse (Shift: circle)" aria-label="Solid ellipse">●</button></span><span class="row" id="swatches" role="group" aria-label="Colour"></span><input type="color" id="custom" value="#8e44ad" aria-label="Custom colour">
    <label class="lbl">Brush <input type="range" id="size" min="4" max="120" value="26"></label></div>
  </section>
  <section class="card">
   <div class="ch"><h2 id="title">Wrapped once</h2><button id="save" class="ghost sp">Save PNG</button></div>
-  <div class="fig" id="rfig"><canvas id="out" aria-label="Polar result, you can draw here too"></canvas><canvas class="ov"></canvas><i class="edge" id="edge" hidden></i><i class="dot" id="rdot" hidden></i><div id="nogl" hidden>This doodle needs WebGL 2, which this browser does not offer.</div></div>
-  <div class="row"><button id="go" class="go">Wrap again</button><button id="back">Unwrap</button>
-   <span class="lbl sp">Centre <span class="seg" id="edges" role="group" aria-label="Edge that becomes the centre">
-    <button data-e="0" aria-pressed="true" aria-label="Bottom edge" title="Bottom edge">↓</button><button data-e="1" aria-pressed="false" aria-label="Top edge" title="Top edge">↑</button><button data-e="2" aria-pressed="false" aria-label="Left edge" title="Left edge">←</button><button data-e="3" aria-pressed="false" aria-label="Right edge" title="Right edge">→</button></span></span></div>
+  <div class="fig" id="rfig"><canvas id="out" aria-label="Result, you can draw here too"></canvas><canvas class="ov"></canvas><i class="edge" id="edge" hidden></i><i class="dot" id="rdot" hidden></i><div id="nogl" hidden>This doodle needs WebGL 2, which this browser does not offer.</div></div>
+  <div class="row"><span class="seg wide-seg" id="kinds" role="group" aria-label="Transformation">
+    <button data-k="polar" aria-pressed="true" title="Bend the image round one edge">Polar</button><button data-k="droste" aria-pressed="false" title="Log-polar: an endless spiral of copies">Spiral</button><button data-k="power" aria-pressed="false" title="Raise to a power: a kaleidoscope">zⁿ</button><button data-k="cat" aria-pressed="false" title="Arnold's cat map: stretch, cut and fold">Cat</button></span></div>
+  <div class="row" style="margin-top:8px"><button id="go" class="go">Apply</button><button id="back">Step back</button>
+   <span class="lbl sp" id="edgeOpt">Centre <span class="seg" id="edges" role="group" aria-label="Edge that becomes the centre">
+    <button data-e="0" aria-pressed="true" aria-label="Bottom edge" title="Bottom edge">↓</button><button data-e="1" aria-pressed="false" aria-label="Top edge" title="Top edge">↑</button><button data-e="2" aria-pressed="false" aria-label="Left edge" title="Left edge">←</button><button data-e="3" aria-pressed="false" aria-label="Right edge" title="Right edge">→</button></span></span>
+   <span class="lbl sp" id="powOpt" hidden>Power <span class="seg" id="pows" role="group" aria-label="Power">
+    <button data-n="2" aria-pressed="false">2</button><button data-n="3" aria-pressed="true">3</button><button data-n="4" aria-pressed="false">4</button><button data-n="5" aria-pressed="false">5</button><button data-n="6" aria-pressed="false">6</button></span></span></div>
  </section>
  <section class="card wide"><div class="strip" id="strip" aria-label="Steps"></div></section>
 </main>
 </div>
 <div popover id="about">
- <h2>What happens when you wrap</h2>
- <p>One edge of the image is squeezed into a single point, and the two sides next to it are bent round until they meet. With the bottom edge as centre:</p>
- <p><b>height → distance from the centre</b> (r = y)<br><b>left to right → angle</b> (θ = 2πx, clockwise, the seam at the bottom)</p>
- <p>So horizontal lines become circles, vertical lines become rays and a diagonal becomes a spiral. Turn on the grid to see it.</p>
- <p>Wrapping again treats the finished disc, with its empty corners, as the next flat image. Pick another edge with the arrows to steer it.</p>
- <p>Besides the brush there are solid rectangles and ellipses: drag a box, hold Shift for a square or circle, Esc to cancel. On the wrapped side they come out warped in the drawing.</p>
- <p>You can draw on the wrapped side too. Each pixel there is traced back through every step to your original drawing, so nothing gets blurrier along the way.</p>
+ <h2>Four ways to bend a picture</h2>
+ <p>Pick a transformation and press <b>Apply</b>. Every step works on the result of the one before, and you can mix them.</p>
+ <p><b>Polar</b> squeezes one edge into the centre and bends the sides round until they meet: height becomes distance from the centre, left to right becomes angle. Horizontal lines turn into circles, vertical lines into rays.</p>
+ <p><b>Spiral</b> (log-polar) uses the logarithm of the distance instead, so small things near the centre keep their shape. The image repeats inwards, each copy about 23 times smaller and turned, along a spiral that never ends: the Droste effect.</p>
+ <p><b>zⁿ</b> treats every point as a complex number and raises it to a power. Angles are multiplied by n, so the drawing appears n times round the centre, like a kaleidoscope. Drawing on the result draws in all copies at once.</p>
+ <p><b>Cat</b> is Arnold's cat map: (x, y) → (2x + y, x + y), wrapped round the square. It stretches, cuts and folds, and a few steps turn any picture into noise. It never loses a pixel, though. Keep going and see what happens.</p>
+ <p>Turn on the grid to follow the lines. Draw on either side: each pixel of the result is traced back through every step to your drawing, so nothing gets blurrier along the way. Brush, rectangles and ellipses work on both sides (Shift for a square or circle).</p>
  <button popovertarget="about" popovertargetaction="hide">Close</button>
 </div>
 <script>
 {
-const $=id=>document.getElementById(id),N=1024,MAX=10,TAU=2*Math.PI;
+const $=id=>document.getElementById(id),N=987,MAX=24,TAU=2*Math.PI; // 987 px: the cat map returns home after 16 steps on this grid
 const COS=[1,-1,0,0],SIN=[0,0,1,-1]; // turns edge 0..3 (bottom, top, left, right) to the bottom
 const COLORS=['#1b1b1f','#e0442b','#f59e0b','#2f9e5b','#2678d9','#8e5a34','#ffffff'];
 const NAMES=['Black','Red','Orange','Green','Blue','Brown','White (erase)'];
 const art=document.createElement('canvas');art.width=art.height=N;
 const a=art.getContext('2d'),s=$('src').getContext('2d'),out=$('out');
-let steps=[0],edge=0,color=COLORS[0],undo=[],morph=1,anim=0,queued=0,thumbsDirty=true;
+let steps=[{k:'polar',e:0,n:3}],kind='polar',edge=0,pw=3,color=COLORS[0],undo=[],morph=1,anim=0,queued=0,thumbsDirty=true;
 
-/* ---------- the maps (y up, unit square) ---------- */
+/* ---------- the maps (y up, unit square). Each step has an inverse (result -> previous image)
+   and a forward map (previous image -> every place that point shows up in the result). ---------- */
 const rot=(p,e,d)=>{const x=p.x-.5,y=p.y-.5,c=COS[e],n=SIN[e]*d;return{x:c*x-n*y+.5,y:n*x+c*y+.5}};
+const fr=v=>v-Math.floor(v),md=v=>((v%N)+N)%N,cl=v=>Math.min(N-1,Math.max(0,v));
+function inv(st,p){
+ if(st.k==='polar'){const q=rot(p,st.e,1),x=q.x-.5,y=q.y-.5,r=2*Math.hypot(x,y);if(r>1)return null;
+  return rot({x:.5+Math.atan2(x,y)/TAU,y:r},st.e,-1)}
+ if(st.k==='droste'){const q=rot(p,st.e,1),x=q.x-.5,y=q.y-.5,r=Math.hypot(x,y);if(r<1e-9)return null;
+  const A=Math.atan2(x,y)/TAU+.5,B=Math.log(2*r)/TAU;return rot({x:fr(A-B),y:fr(A+B)},st.e,-1)}
+ if(st.k==='power'){const x=2*p.x-1,y=2*p.y-1,R=Math.hypot(x,y)**st.n,f=st.n*Math.atan2(x,y),X=.5+R*Math.sin(f)/2,Y=.5+R*Math.cos(f)/2;
+  return X<0||X>1||Y<0||Y>1?null:{x:X,y:Y}}
+ const i=cl(Math.floor(p.x*N)),j=cl(Math.floor(p.y*N));return{x:(md(i-j)+.5)/N,y:(md(2*j-i)+.5)/N}} // cat
+function fwd(st,x,y,emit){ // calls emit(x,y) for each image of the point; stops when emit returns true
+ if(st.k==='polar'){const q=rot({x,y},st.e,1),f=(q.x-.5)*TAU,r=q.y/2,P=rot({x:.5+r*Math.sin(f),y:.5+r*Math.cos(f)},st.e,-1);return emit(P.x,P.y)}
+ if(st.k==='droste'){const q=rot({x,y},st.e,1),S=q.x+q.y,D=q.y-q.x;
+  for(let s=Math.ceil(-S);(S+s)/2<1;s++){const A=(S+s)/2;let d=Math.ceil(-2.1-D);if((d-s)&1)d++;
+   for(;(D+d)/2<.06;d+=2){const B=(D+d)/2,r=Math.exp(B*TAU)/2,f=(A-.5)*TAU,px=r*Math.sin(f),py=r*Math.cos(f);
+    if(Math.abs(px)>.5||Math.abs(py)>.5)continue;const P=rot({x:.5+px,y:.5+py},st.e,-1);if(emit(P.x,P.y))return true}}
+  return false}
+ if(st.k==='power'){const X=2*x-1,Y=2*y-1,r=Math.hypot(X,Y)**(1/st.n),f0=Math.atan2(X,Y);
+  for(let k=0;k<st.n;k++){const f=(f0+TAU*k)/st.n,px=r*Math.sin(f),py=r*Math.cos(f);if(Math.abs(px)<=1&&Math.abs(py)<=1&&emit(.5+px/2,.5+py/2))return true}
+  return false}
+ const i=cl(Math.floor(x*N)),j=cl(Math.floor(y*N));return emit((md(2*i+j)+.5)/N,(md(i+j)+.5)/N)}
 function toSource(p){ // a point in the result -> the drawing, or null when it is off the paper
- for(let i=steps.length-1;i>=0;i--){
-  const q=rot(p,steps[i],1),x=q.x-.5,y=q.y-.5,r=2*Math.hypot(x,y);if(r>1)return null;
-  p=rot({x:.5+Math.atan2(x,y)/TAU,y:r},steps[i],-1)}
- return p.x<0||p.x>1||p.y<0||p.y>1?null:p}
-function toResult(p){
- for(const e of steps){const q=rot(p,e,1),f=(q.x-.5)*TAU,r=q.y/2;p=rot({x:.5+r*Math.sin(f),y:.5+r*Math.cos(f)},e,-1)}
- return p}
+ for(let i=steps.length-1;i>=0&&p;i--)p=inv(steps[i],p);
+ return!p||p.x<0||p.x>1||p.y<0||p.y>1?null:p}
+function through(i,x,y,emit){return i===steps.length?emit(x,y):fwd(steps[i],x,y,(X,Y)=>through(i+1,X,Y,emit))}
+function toResult(p,max=24){const l=[];through(0,p.x,p.y,(x,y)=>{l.push({x,y});return l.length>=max});return l}
 // Halfway shapes: a strip bent through t of a full turn while its inner edge shrinks to a point.
 function bend(t){
  const r0=(1-t)/(TAU*t),h=1-.5*t,cy=.5*t-r0;let x0=9,x1=-9,y0=9,y1=-9;
@@ -130,28 +153,49 @@ const VS=`#version 300 es
 void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`;
 const FS=`#version 300 es
 precision highp float;
-uniform sampler2D tex;uniform float size;uniform int n,ss;uniform int edges[${MAX}];uniform vec4 bendB;uniform vec3 view;
+uniform sampler2D tex;uniform float size,morph,NN;uniform int n,ss,fade;uniform int kinds[${MAX}],pars[${MAX}];uniform vec4 bendB;uniform vec3 view;
 out vec4 col;
 const float TAU=6.283185307;
 mat2 turn(int e){return e==0?mat2(1,0,0,1):e==1?mat2(-1,0,0,-1):e==2?mat2(0,1,-1,0):mat2(0,-1,1,0);}
-vec4 trace(vec2 p,float px){
+float fr(float v){return v-floor(v);}
+bool raw(int k,int par,vec2 p,float t,out vec2 o){ // inverse of a spiral, power or cat step
+ o=p;
+ if(k==1){mat2 R=turn(par);vec2 q=R*(p-.5);float r=length(q);if(r<1e-7)return false;
+  float A=atan(q.x,q.y)/TAU+.5,B=log(2.*r)/TAU;o=transpose(R)*(vec2(fr(A-B),fr(A+B))-.5)+.5;return true;}
+ if(k==2){float s=1.+float(par-1)*t;vec2 z=2.*p-1.;float th=atan(z.x,z.y),R=pow(max(length(z),1e-9),s);
+  o=.5+.5*R*vec2(sin(s*th),cos(s*th));return all(greaterThanEqual(o,vec2(0)))&&all(lessThanEqual(o,vec2(1)));}
+ int N=int(NN);
+ if(t>=1.){ivec2 c=ivec2(clamp(floor(p*NN),0.,NN-1.));o=(vec2((c.x-c.y+N)%N,(2*c.y-c.x+N)%N)+.5)/NN;return true;}
+ vec2 c=p*NN-.5;float u=2.*t;if(u<=1.)c.x-=u*c.y;else{c.y-=(u-1.)*c.x;c.x-=c.y;}  // cat map = two shears, played one after the other
+ o=(mod(c,NN)+.5)/NN;return true;}
+vec4 trace(vec2 p,float px,int m){
  mat2 J=mat2(px,0,0,px);                      // Jacobian of the whole chain: picks the right mip level
- for(int i=n-1;i>=0;i--){
-  mat2 R=turn(edges[i]);p=R*(p-.5);J=R*J;
-  vec4 b=vec4(1,0,.5,.5);vec3 w=vec3(.5,.5,1);
-  if(i==n-1){b=bendB;w=view;}
-  vec2 d=p*w.z+w.xy-vec2(.5,b.w);J*=w.z;
-  float r=max(length(d),1e-7);
-  vec2 q=vec2(atan(d.x,d.y)/(TAU*b.x),(r-b.y)/b.z-.5);
-  if(abs(q.x)>.5||abs(q.y)>.5)return vec4(0);
-  vec2 gu=vec2(d.y,-d.x)/(r*r*TAU*b.x),gv=d/(r*b.z);
-  J=mat2(dot(gu,J[0]),dot(gv,J[0]),dot(gu,J[1]),dot(gv,J[1]));
-  mat2 B=transpose(R);p=B*q+.5;J=B*J;
+ for(int i=m-1;i>=0;i--){
+  int k=kinds[i];float t=i==n-1?morph:1.;
+  if(k==0){
+   mat2 R=turn(pars[i]);p=R*(p-.5);J=R*J;
+   vec4 b=vec4(1,0,.5,.5);vec3 w=vec3(.5,.5,1);
+   if(i==n-1){b=bendB;w=view;}
+   vec2 d=p*w.z+w.xy-vec2(.5,b.w);J*=w.z;
+   float r=max(length(d),1e-7);
+   vec2 q=vec2(atan(d.x,d.y)/(TAU*b.x),(r-b.y)/b.z-.5);
+   if(abs(q.x)>.5||abs(q.y)>.5)return vec4(0);
+   vec2 gu=vec2(d.y,-d.x)/(r*r*TAU*b.x),gv=d/(r*b.z);
+   J=mat2(dot(gu,J[0]),dot(gv,J[0]),dot(gu,J[1]),dot(gv,J[1]));
+   mat2 B=transpose(R);p=B*q+.5;J=B*J;
+  }else{
+   vec2 o,a1,a2,b1,b2;if(!raw(k,pars[i],p,t,o))return vec4(0);
+   if(k!=3){float h=1./4096.;   // numerical derivative; jumps by whole tiles are not stretching
+    raw(k,pars[i],p+vec2(h,0),t,a1);raw(k,pars[i],p-vec2(h,0),t,a2);raw(k,pars[i],p+vec2(0,h),t,b1);raw(k,pars[i],p-vec2(0,h),t,b2);
+    vec2 dx=a1-a2,dy=b1-b2;dx-=round(dx);dy-=round(dy);J=mat2(dx,dy)/(2.*h)*J;}
+   p=o;}
  }
+ if(any(lessThan(p,vec2(0)))||any(greaterThan(p,vec2(1))))return vec4(0);
  return vec4(textureGrad(tex,p,J[0],J[1]).rgb,1);
 }
 void main(){vec4 c=vec4(0);float k=float(ss);
- for(int i=0;i<ss*ss;i++){vec2 o=(vec2(i%ss,i/ss)+.5)/k;c+=trace((floor(gl_FragCoord.xy)+o)/size,1./(size*k));}
+ for(int i=0;i<ss*ss;i++){vec2 q=(floor(gl_FragCoord.xy)+(vec2(i%ss,i/ss)+.5)/k)/size;float px=1./(size*k);
+  c+=fade==1?mix(trace(q,px,n-1),trace(q,px,n),morph):trace(q,px,n);}
  col=c/(k*k);}`;
 let gl,U;
 function initGL(){
@@ -160,7 +204,7 @@ function initGL(){
  for(const[t,src]of[[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]]){const sh=gl.createShader(t);gl.shaderSource(sh,src);gl.compileShader(sh);
   if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)&&!gl.isContextLost())console.error(gl.getShaderInfoLog(sh));gl.attachShader(pr,sh)}
  gl.linkProgram(pr);gl.useProgram(pr);gl.bindVertexArray(gl.createVertexArray());
- U={};for(const u of['size','n','ss','edges','bendB','view'])U[u]=gl.getUniformLocation(pr,u);
+ U={};for(const u of['size','n','ss','kinds','pars','bendB','view','morph','NN','fade'])U[u]=gl.getUniformLocation(pr,u);
  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
@@ -168,10 +212,13 @@ function initGL(){
  if(x)gl.texParameterf(gl.TEXTURE_2D,x.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(x.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
  return true}
 function render(size,n,t,ss){
- const{b,v}=bend(t);gl.viewport(0,0,size,size);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
- gl.uniform1f(U.size,size);gl.uniform1i(U.n,n);gl.uniform1i(U.ss,ss);
- gl.uniform1iv(U.edges,Int32Array.from({length:MAX},(_,i)=>steps[i]||0));
+ const last=steps[n-1]?.k,{b,v}=bend(last==='polar'?t:1);gl.viewport(0,0,size,size);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+ gl.uniform1f(U.size,size);gl.uniform1i(U.n,n);gl.uniform1i(U.ss,ss);gl.uniform1f(U.morph,t);gl.uniform1f(U.NN,N);
+ gl.uniform1i(U.fade,last==='droste'&&t<1?1:0);
+ gl.uniform1iv(U.kinds,Int32Array.from({length:MAX},(_,i)=>KINDS.indexOf(steps[i]?.k)));
+ gl.uniform1iv(U.pars,Int32Array.from({length:MAX},(_,i)=>!steps[i]?0:steps[i].k==='power'?steps[i].n:steps[i].e));
  gl.uniform4fv(U.bendB,b);gl.uniform3fv(U.view,v);gl.drawArrays(gl.TRIANGLES,0,3)}
+const KINDS=['polar','droste','power','cat'];
 
 /* ---------- drawing to screen ---------- */
 let texDirty=true;
@@ -191,14 +238,14 @@ function frame(){
   const g=c.getContext('2d');g.clearRect(0,0,168,168);g.drawImage(out,0,W-168,168,168,0,0,168,168)});thumbsDirty=false}
  render(W,steps.length,morph,anim?2:3)}
 function redraw(){if(!queued)queued=requestAnimationFrame(frame)}
-const COUNT=['Not wrapped yet','Wrapped once','Wrapped twice'];
+const SUP='⁰¹²³⁴⁵⁶⁷⁸⁹',label=st=>st.k==='polar'?'Polar':st.k==='droste'?'Spiral':st.k==='power'?'z'+SUP[st.n]:'Cat';
 function ui(){
  const n=steps.length,st=$('strip');
- $('title').textContent=COUNT[n]||`Wrapped ${n} times`;$('go').textContent=n?'Wrap again':'Wrap';
+ $('title').textContent=n?`After ${n} step${n>1?'s':''}`:'Nothing applied yet';
  $('go').disabled=n>=MAX;$('back').disabled=!n;$('undo').disabled=!undo.length;
  while(st.children.length>n+1)st.lastChild.remove();
  while(st.children.length<=n){const k=st.children.length,b=document.createElement('button'),c=document.createElement('canvas');
-  c.width=c.height=168;b.append(c,k?String(k):'Drawing');b.setAttribute('aria-label',k?`Go back to step ${k}`:'Go back to the drawing');
+  c.width=c.height=168;b.append(c,k?`${k} · ${label(steps[k-1])}`:'Drawing');b.setAttribute('aria-label',k?`Go back to step ${k}`:'Go back to the drawing');
   b.onclick=()=>{finish();if(k<steps.length){steps.length=k;ui();}};st.append(b)}
  [...st.children].forEach((b,i)=>i===n?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current'));
  st.scrollLeft=1e5;hideDots();thumbsDirty=true;redraw()}
@@ -215,19 +262,26 @@ function play(from,to,end){
   if(u>=1){finish();redraw();return}
   anim=requestAnimationFrame(tick);redraw()};
  morph=Math.max(.002,from);anim=requestAnimationFrame(tick)}
-$('go').onclick=()=>{finish();if(steps.length>=MAX)return;steps.push(edge);ui();play(0,1);$('edge').hidden=true};
+$('go').onclick=()=>{finish();if(steps.length>=MAX)return;steps.push({k:kind,e:edge,n:pw});ui();play(0,1);$('edge').hidden=true};
+const usesEdge=()=>kind==='polar'||kind==='droste';
+$('kinds').onclick=e=>{const b=e.target.closest('button');if(!b)return;kind=b.dataset.k;
+ for(const x of $('kinds').children)x.setAttribute('aria-pressed',x===b);$('edgeOpt').hidden=!usesEdge();$('powOpt').hidden=kind!=='power'};
+$('pows').onclick=e=>{const b=e.target.closest('button');if(!b)return;pw=+b.dataset.n;for(const x of $('pows').children)x.setAttribute('aria-pressed',x===b)};
 $('back').onclick=()=>{finish();if(!steps.length)return;play(1,0,()=>{steps.pop();ui()})};
 $('edges').onclick=e=>{const b=e.target.closest('button');if(!b)return;edge=+b.dataset.e;
  for(const x of $('edges').children)x.setAttribute('aria-pressed',x===b);showEdge()};
 let edgeT;function showEdge(){$('edge').dataset.e=edge;$('edge').hidden=false;clearTimeout(edgeT);edgeT=setTimeout(()=>$('edge').hidden=true,1500)}
-$('go').onpointerenter=()=>{if(steps.length<MAX)showEdge()};
+$('go').onpointerenter=()=>{if(steps.length<MAX&&usesEdge())showEdge()};
 
 /* ---------- brush, on either side ---------- */
 function snapshot(){const c=document.createElement('canvas');c.width=c.height=N;c.getContext('2d').drawImage(art,0,0);undo.push(c);if(undo.length>15)undo.shift();$('undo').disabled=false}
 function line(p,q){a.strokeStyle=color;a.lineWidth=+$('size').value;a.lineCap='round';a.beginPath();a.moveTo(p.x*N,(1-p.y)*N);a.lineTo(q.x*N,(1-q.y)*N+.01);a.stroke();texDirty=true;redraw()}
 function at(fig,e){const r=fig.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width,y:1-(e.clientY-r.top)/r.height}}
 function place(d,p){d.hidden=!p;if(p){d.style.left=p.x*100+'%';d.style.top=(1-p.y)*100+'%'}}
-function hideDots(){$('sdot').hidden=$('rdot').hidden=true}
+function placeAll(l){const f=$('rfig');let ds=[...f.querySelectorAll('.dot')];
+ while(ds.length<l.length){const d=$('rdot').cloneNode();d.removeAttribute('id');f.append(d);ds.push(d)}
+ ds.forEach((d,i)=>place(d,l[i]))}
+function hideDots(){document.querySelectorAll('.dot').forEach(d=>d.hidden=true)}
 /* ---------- shapes: drag a box; Shift keeps it square or round ---------- */
 let tool='brush';
 function box2(s,e,sq){let dx=e.x-s.x,dy=e.y-s.y;if(sq){const d=Math.max(Math.abs(dx),Math.abs(dy));dx=Math.sign(dx||1)*d;dy=Math.sign(dy||1)*d}
@@ -249,9 +303,8 @@ function commitShape(b,wrapped){
   const c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d'),im=g.createImageData(N,N),d=im.data;
   g.fillStyle=color;g.fillRect(0,0,1,1);const[r,gr,bl]=g.getImageData(0,0,1,1).data;
   const M=N+1,hit=new Uint8Array(M*M); // test every pixel corner once; a pixel's cover is the share of its 4 corners inside
-  for(let j=0;j<M;j++)for(let i=0;i<M;i++){let x=i/N-.5,y=.5-j/N; // toResult, inlined for speed
-   for(const e of steps){const c=COS[e],n=SIN[e],u=c*x-n*y,v=n*x+c*y,f=u*TAU,r=(v+.5)/2,X=r*Math.sin(f),Y=r*Math.cos(f);x=c*X+n*Y;y=-n*X+c*Y}
-   hit[j*M+i]=inside(b,x+.5,y+.5)}
+  const hitAt=(x,y)=>inside(b,x,y);
+  for(let j=0;j<M;j++)for(let i=0;i<M;i++)hit[j*M+i]=through(0,i/N,1-j/N,hitAt)?1:0;
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){const k=hit[j*M+i]+hit[j*M+i+1]+hit[j*M+M+i]+hit[j*M+M+i+1];
    if(k){const o=(j*N+i)*4;d[o]=r;d[o+1]=gr;d[o+2]=bl;d[o+3]=k*63.75}}
   g.putImageData(im,0,0);a.drawImage(c,0,0)}
@@ -272,7 +325,7 @@ function brush(fig,wrapped){
   from=null;fig.hasPointerCapture(id)&&fig.releasePointerCapture(id);snapshot();seg(last,last)};
  fig.onpointermove=e=>{
   const p=at(fig,e);
-  if(!anim){const q=wrapped?toSource(p):p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1?toResult(p):null;place($(wrapped?'sdot':'rdot'),q)}
+  if(!anim){if(wrapped)place($('sdot'),toSource(p));else placeAll(p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1?toResult(p):[])}
   if(e.pointerId!==id)return;
   if(e.pointerType==='mouse'&&!(e.buttons&1)){end();return} // button released somewhere we could not see
   if(from){shape=box2(from,clamp(p),e.shiftKey);previewShape(ov,shape);return}
@@ -293,30 +346,31 @@ $('clear').onclick=()=>{snapshot();blank();redraw()};
 $('gridOn').onchange=()=>{texDirty=true;redraw()};
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'){e.preventDefault();$('undo').click()}});
 $('save').onclick=()=>{if(!gl)return;finish();frame();out.width=out.height=2048;render(2048,steps.length,1,3);
- out.toBlob(b=>{const l=document.createElement('a');l.href=URL.createObjectURL(b);l.download=`polar-${steps.length}.png`;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),5000)});redraw()};
+ out.toBlob(b=>{const l=document.createElement('a');l.href=URL.createObjectURL(b);l.download=`repeater-${steps.length}.png`;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),5000)});redraw()};
 
 /* ---------- examples ---------- */
-function blank(c='#ffffff'){a.fillStyle=c;a.fillRect(0,0,N,N);texDirty=true}
+function blank(c='#ffffff'){a.fillStyle=c;a.fillRect(0,0,1024,1024);texDirty=true}
 const box=(c,x,y,w,h)=>{a.fillStyle=c;a.fillRect(x,y,w,h)},disc=(c,x,y,r)=>{a.fillStyle=c;a.beginPath();a.arc(x,y,r,0,TAU);a.fill()};
 const EX={
- town(){blank('#cfe8f7');box('#57a867',0,640,N,384);box('#8e5a34',0,800,N,224);box('#f59e0b',0,930,N,94);
+ town(){blank('#cfe8f7');box('#57a867',0,640,1024,384);box('#8e5a34',0,800,1024,224);box('#f59e0b',0,930,1024,94);
   disc('#f7c331',800,170,70);
   for(const[x,y]of[[190,170],[540,260]]){disc('#fff',x,y,42);disc('#fff',x+50,y-18,52);disc('#fff',x+105,y,42);a.fillRect(x,y,105,42)}
   for(const[x,w,h,c,r]of[[90,130,150,'#e0442b','#7a2417'],[330,110,220,'#f4e3c1','#2678d9'],[590,150,130,'#2678d9','#1b2c55'],[840,110,180,'#f59e0b','#8e5a34']]){
    box(c,x,640-h,w,h);a.fillStyle=r;a.beginPath();a.moveTo(x-16,640-h);a.lineTo(x+w/2,570-h);a.lineTo(x+w+16,640-h);a.fill();
    box('#fff8dc',x+18,662-h,28,32);box('#fff8dc',x+w-46,662-h,28,32);box('#3b2a20',x+w/2-14,588,28,52)}
   for(const x of[30,272,500,795,995]){box('#6b4226',x-7,570,14,70);disc('#2f7d4a',x,550,38)}},
- diagonal(){blank();const C=['#e0442b','#f59e0b','#2f9e5b','#2678d9'];a.lineWidth=60;for(let i=-4;i<4;i++){a.strokeStyle=C[(i+4)%4];a.beginPath();a.moveTo(i*256-64,N+64);a.lineTo(i*256+N+64,-64);a.stroke()}},
- rows(){blank();for(let i=0;i<8;i++)box(i%2?'#ffffff':'#2678d9',0,i*128,N,128)},
- cols(){blank();for(let i=0;i<16;i++)box(i%2?'#ffffff':'#e0442b',i*64,0,64,N)},
+ diagonal(){blank();const C=['#e0442b','#f59e0b','#2f9e5b','#2678d9'];a.lineWidth=60;for(let i=-4;i<4;i++){a.strokeStyle=C[(i+4)%4];a.beginPath();a.moveTo(i*256-64,1024+64);a.lineTo(i*256+1024+64,-64);a.stroke()}},
+ rows(){blank();for(let i=0;i<8;i++)box(i%2?'#ffffff':'#2678d9',0,i*128,1024,128)},
+ cols(){blank();for(let i=0;i<16;i++)box(i%2?'#ffffff':'#e0442b',i*64,0,64,1024)},
  check(){blank();for(let i=0;i<8;i++)for(let j=0;j<8;j++)if((i+j)%2)box('#1b1b1f',i*128,j*128,128,128)}};
-$('example').onchange=e=>{const f=EX[e.target.value];if(f){snapshot();f();redraw()}e.target.value=''};
+const ex=f=>{a.save();a.scale(N/1024,N/1024);f();a.restore()}; // examples are laid out on a 1024 grid
+$('example').onchange=e=>{const f=EX[e.target.value];if(f){snapshot();ex(f);redraw()}e.target.value=''};
 
 if(!initGL()){gl=null;$('nogl').hidden=false}
 out.addEventListener('webglcontextlost',e=>e.preventDefault());
 out.addEventListener('webglcontextrestored',()=>{initGL();texDirty=true;redraw()});
 new ResizeObserver(redraw).observe(out);
-EX.town();ui();
+ex(EX.town);ui();
 }
 </script>
 </body>
