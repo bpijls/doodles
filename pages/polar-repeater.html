@@ -160,8 +160,11 @@ mat2 turn(int e){return e==0?mat2(1,0,0,1):e==1?mat2(-1,0,0,-1):e==2?mat2(0,1,-1
 float fr(float v){return v-floor(v);}
 bool raw(int k,int par,vec2 p,float t,out vec2 o){ // inverse of a spiral, power or cat step
  o=p;
- if(k==1){mat2 R=turn(par);vec2 q=R*(p-.5);float r=length(q);if(r<1e-7)return false;
-  float A=atan(q.x,q.y)/TAU+.5,B=log(2.*r)/TAU;o=transpose(R)*(vec2(fr(A-B),fr(A+B))-.5)+.5;return true;}
+ if(k==1){ // w = (z^s - 1)/s slides from a plain shift (s = 1) to log z (s = 0), while the tiling turns 45 degrees into the spiral
+  mat2 R=turn(par);vec2 q=R*(p-.5);float r=2.*length(q);if(r<1e-7)return false;
+  float th=atan(q.x,q.y),s=1.-t;vec2 w=s<1e-4?vec2(log(r),th):vec2(pow(r,s)*cos(s*th)-1.,pow(r,s)*sin(s*th))/s; // (real, imaginary)
+  float a=t*.7853982,c=cos(a),sn=sin(a);vec2 u=mix(.5,1.4142136/TAU,t)*mat2(c,sn,-sn,c)*vec2(w.y,w.x)+vec2(.5,mix(1.,.5,t));
+  o=transpose(R)*(vec2(fr(u.x),fr(u.y))-.5)+.5;return true;}
  if(k==2){float s=1.+float(par-1)*t;vec2 z=2.*p-1.;float th=atan(z.x,z.y),R=pow(max(length(z),1e-9),s);
   o=.5+.5*R*vec2(sin(s*th),cos(s*th));return all(greaterThanEqual(o,vec2(0)))&&all(lessThanEqual(o,vec2(1)));}
  int N=int(NN);
@@ -214,7 +217,7 @@ function initGL(){
 function render(size,n,t,ss){
  const last=steps[n-1]?.k,{b,v}=bend(last==='polar'?t:1);gl.viewport(0,0,size,size);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
  gl.uniform1f(U.size,size);gl.uniform1i(U.n,n);gl.uniform1i(U.ss,ss);gl.uniform1f(U.morph,t);gl.uniform1f(U.NN,N);
- gl.uniform1i(U.fade,last==='droste'&&t<1?1:0);
+ gl.uniform1i(U.fade,0);
  gl.uniform1iv(U.kinds,Int32Array.from({length:MAX},(_,i)=>KINDS.indexOf(steps[i]?.k)));
  gl.uniform1iv(U.pars,Int32Array.from({length:MAX},(_,i)=>!steps[i]?0:steps[i].k==='power'?steps[i].n:steps[i].e));
  gl.uniform4fv(U.bendB,b);gl.uniform3fv(U.view,v);gl.drawArrays(gl.TRIANGLES,0,3)}
