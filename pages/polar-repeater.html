@@ -235,14 +235,16 @@ function brush(fig,wrapped){
   const k=Math.max(1,Math.ceil(Math.hypot(q.x-p.x,q.y-p.y)*400));let prev=toSource(p);
   for(let i=0;i<=k;i++){const c=toSource({x:p.x+(q.x-p.x)*i/k,y:p.y+(q.y-p.y)*i/k});
    if(c)line(prev&&Math.hypot(c.x-prev.x,c.y-prev.y)<.2?prev:c,c);prev=c}};
- fig.onpointerdown=e=>{if(id!==null||e.button)return;finish();if(wrapped&&!gl)return;id=e.pointerId;fig.setPointerCapture(id);snapshot();last=at(fig,e);seg(last,last);e.preventDefault()};
+ fig.onpointerdown=e=>{if(id!==null||e.button)return;finish();if(wrapped&&!gl)return;id=e.pointerId;fig.hasPointerCapture(id)&&fig.releasePointerCapture(id);snapshot();last=at(fig,e);seg(last,last);e.preventDefault()};
  fig.onpointermove=e=>{
   const p=at(fig,e);
   if(!anim){const q=wrapped?toSource(p):p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1?toResult(p):null;place($(wrapped?'sdot':'rdot'),q)}
   if(e.pointerId!==id)return;
+  if(e.pointerType==='mouse'&&!(e.buttons&1)){id=null;return} // button released somewhere we could not see
   const ev=e.getCoalescedEvents?.()||[];for(const c of ev.length?ev:[e]){const q=at(fig,c);seg(last,q);last=q}};
  fig.onpointerup=fig.onpointercancel=e=>{if(e.pointerId===id){id=null;if(e.pointerType!=='mouse')hideDots()}};
- fig.onpointerleave=()=>{if(id===null)hideDots()}}
+ fig.onpointerleave=e=>{if(e.pointerId===id)id=null;hideDots()}; // leaving the paper lifts the pen
+ fig.onlostpointercapture=e=>{if(e.pointerId===id&&e.pointerType!=='touch')id=null}}
 brush($('sfig'),false);brush($('rfig'),true);
 
 COLORS.forEach((c,i)=>{const b=document.createElement('button');b.className='sw';b.style.setProperty('--c',c);b.title=NAMES[i];b.setAttribute('aria-label',NAMES[i]);b.setAttribute('aria-pressed',!i);b.onclick=()=>pick(c,b);$('swatches').append(b)});
