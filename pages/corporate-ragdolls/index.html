@@ -35,6 +35,15 @@ button:active svg{transform:translateY(2px)}
 .idle #bar *,.busy #bar *{pointer-events:none!important}
 doodles-backlink{transition:opacity .35s}
 .full.idle canvas{cursor:none}
+/* Shown only while the canvas is empty. Clicks go straight through it. */
+#hint{position:fixed;left:50%;top:54%;width:min(250px,60vw);translate:-50% -50%;pointer-events:none;text-align:center;opacity:0;transition:opacity .25s;font:600 26px/1.2 Outfit,Poppins,"Century Gothic",sans-serif;color:#1f1b4d;user-select:none;-webkit-user-select:none}
+.empty #hint{opacity:1;transition:opacity .6s .5s}
+#hint svg{display:block;width:100%;margin-bottom:26px;overflow:visible}
+#hint .arm{animation:tap 1.9s ease-in-out infinite}#hint .ring{transform-box:fill-box;transform-origin:center;animation:ring 1.9s ease-out infinite}
+@keyframes tap{0%,55%,100%{transform:translate(14px,20px)}25%{transform:none}}
+@keyframes ring{0%,22%{transform:scale(.2);opacity:0}28%{opacity:1}75%,100%{transform:scale(1);opacity:0}}
+.touch,.coarse .mouse{display:none}.coarse .touch{display:inline}
+@media (prefers-reduced-motion:reduce){#hint .arm,#hint .ring{animation:none}}
 .out,.full .in{display:none}.full .out{display:inline}
 #note{position:fixed;left:50%;bottom:24px;translate:-50%;max-width:80vw;padding:12px 20px;border-radius:24px;background:#1f1b4d;color:#fff;font:600 16px Outfit,sans-serif;opacity:0;transition:opacity .25s;pointer-events:none}#note.on{opacity:1}
 #guide{width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#e3deff;overflow:hidden}
@@ -94,6 +103,17 @@ doodles-backlink{transition:opacity .35s}
 </svg>
 </button>
 </div>
+<div id="hint">
+<svg viewBox="0 0 250 200" aria-hidden="true">
+  <ellipse class="ring l" cx="92" cy="52" rx="46" ry="46" stroke="#ff7a66" stroke-width="7"/>
+  <g class="arm">
+    <path d="M226 164Q222 122 160 112" fill="none" stroke="#7b68ff" stroke-width="44"/><circle cx="226" cy="164" r="22" fill="#7b68ff"/><path class="l" d="M166 113L150 109" stroke="#fff" stroke-width="46" style="stroke-linecap:butt"/>
+    <path class="l" d="M152 109L128 98" stroke="#c9764f" stroke-width="28"/><ellipse cx="124" cy="96" rx="25" ry="22" transform="rotate(28 124 96)" fill="#c9764f"/>
+    <path class="l" d="M114 84L94 56" stroke="#c9764f" stroke-width="15"/><path class="l" d="M128 80Q142 66 134 56" stroke="#c9764f" stroke-width="14"/>
+    <path class="l" d="M104 96q-7 6 0 11M112 106q-6 6 2 10M123 113q-4 5 4 8" stroke="#c9764f" stroke-width="12"/><path class="l" d="M106 95l9 5M113 105l9 4" stroke="#7a3f33" stroke-width="2.4"/>
+  </g>
+</svg>
+<span class="mouse">Click anywhere</span><span class="touch">Tap anywhere</span></div>
 <div id="note" role="status"></div>
 <dialog id="guide" aria-label="How the ragdolls work"><button id="shut" type="button">Back to the canvas</button></dialog>
 
@@ -209,6 +229,7 @@ function frame(now) {
   if (!posing || drags.size) while (acc >= dt - 1e-4) { step(dt); acc -= dt; } else acc = 0;
   for (const t of [...things]) { const p = t.bodies[0].getPosition(); if (!(p.y * U < 900 && Math.abs(p.x * U) < W + 4000)) remove(t); }  // safety net
   if (!posing) checkThrown();
+  document.body.classList.toggle('empty', !things.length);
   draw(now);
 }
 
@@ -226,6 +247,7 @@ let hideAt = 0; const show = (ms = 2200) => { hideAt = performance.now() + ms; b
 for (const n of ['pointermove', 'pointerdown', 'keydown']) addEventListener(n, () => show(), true);
 setInterval(() => { if (performance.now() > hideAt && !$('bar').matches(':hover') && !$('bar').querySelector(':focus-visible') && !$('guide').open) body.classList.add('idle'); }, 200);
 show(4000);
+body.classList.toggle('coarse', matchMedia('(pointer:coarse)').matches);      // “Tap” on touchscreens
 
 if (!document.fullscreenEnabled) $('full').remove();       // iPhones have no fullscreen for pages
 else { $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => say('Fullscreen is not allowed here.'));
