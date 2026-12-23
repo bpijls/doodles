@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>How the ragdolls work</title>
-<meta name="claude:search" content="An illustrated, interactive guide to the techniques behind Corporate ragdolls: procedural generation, procedural meshes, deformation, ragdoll physics, forward and inverse kinematics, and flat illustration. Each part has a live figure to drag and adjust, a plain-language explanation and a short code excerpt.">
+<meta name="claude:search" content="An illustrated, interactive guide to the techniques behind Corporate ragdolls: procedural generation, procedural meshes, deformation, ragdoll physics, polygon collision detection (the separating axis test), the damped spring used for dragging, forward and inverse kinematics, and flat illustration. Behind it is a small wiki of background topics, from lerp and vectors to Bezier curves, skeletons and numerical integration, each with a live figure.">
 <meta name="description" content="A hands-on guide to procedural characters, noodle limbs, ragdoll physics and inverse kinematics.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600&display=swap">
@@ -14,7 +14,7 @@ html{scroll-behavior:smooth}
 body{margin:0;background:#e3deff;color:var(--ink);font:400 18px/1.55 Outfit,Poppins,"Century Gothic",sans-serif;overflow-x:clip}
 h1{font-size:clamp(34px,5vw,56px);line-height:1.05;margin:0 0 14px;text-wrap:balance}
 h2{font-size:clamp(28px,3.4vw,40px);line-height:1.1;margin:0 0 14px;text-wrap:balance}
-p{margin:0 0 14px;max-width:62ch}b{font-weight:600}a{color:inherit}ol{margin:0 0 14px;padding-left:1.3em}
+p{margin:0 0 14px;max-width:62ch}b{font-weight:600}a{color:inherit}ol,ul{margin:0 0 14px;padding-left:1.3em}
 section{padding:clamp(36px,6vw,84px) max(5vw,18px)}
 .in{max-width:1240px;margin:auto;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center}
 section:nth-of-type(even) .in{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}
@@ -31,13 +31,24 @@ input[type=checkbox]{accent-color:var(--ink);width:22px;height:22px;margin:0}
 input[type=number]{width:7em;font:inherit;color:inherit;padding:8px 12px;border:2px solid var(--ink);border-radius:14px;background:#fff}
 output{font-weight:600;min-width:2.4em;font-variant-numeric:tabular-nums}
 .ctl button{font:600 16px Outfit,Poppins,sans-serif;color:var(--ink);background:var(--coral);border:0;border-radius:24px;min-height:44px;padding:0 20px;cursor:pointer}
-.ctl button:hover{filter:brightness(1.07)}.ctl button[aria-pressed=false]{background:#fff}
+.ctl button:disabled{opacity:.45;cursor:default}.ctl button:hover:enabled{filter:brightness(1.07)}.ctl button[aria-pressed=false]{background:#fff}
 :focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .try{font-weight:600}
 details{margin-top:18px}summary{cursor:pointer;font-weight:600;min-height:44px;padding-block:8px}
 pre{margin:0;padding:18px 20px;border-radius:20px;background:var(--ink);color:#fff;font:14px/1.6 ui-monospace,Menlo,Consolas,monospace;overflow-x:auto}
+.math{background:#fff9;border-radius:20px;padding:12px 20px;margin:0 0 14px;overflow-x:auto}.math .tex{display:block;padding:7px 0;white-space:nowrap}.math mjx-container{margin:0!important;text-align:left!important;font-size:1.08em}.tex mjx-container{color:var(--ink)}
+.line{display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding-left:calc(var(--in) + 3ch);text-indent:-3ch}
+.k-note{color:#b9b4e6}.k-str{color:#8fe0c6}.k-word{color:#ff9eb5}.k-num{color:#ffc95c}.k-call{color:#a9bcff}.k-tree{color:#b9b4e6}
 nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
 nav a{background:#fff;text-decoration:none;font-weight:600;font-size:16px;padding:9px 18px;border-radius:24px}nav a:hover{background:#ffe3a6}
+.w{text-decoration:underline dotted 2px;text-underline-offset:4px}.w:hover{text-decoration-style:solid}
+.deeper{margin:18px 0 8px}.chips{display:flex;flex-wrap:wrap;gap:8px;max-width:none}.chips .w{background:#fff;padding:7px 16px;border-radius:22px;font-size:16px;text-decoration:none}.chips .w:hover{background:var(--ink);color:#fff}
+#page section{min-height:0}#page section:first-child{padding-top:18px}#page .fig{order:0}#page h2{font-size:24px;margin-top:22px}#page .three h2{margin-top:0}#page .in{align-items:start}#page h1{font-size:clamp(32px,3.6vw,46px)}
+#page .in{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}#page .three{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}#page .three .chips .w{background:#e3deff}#page .three .chips .w:hover{background:var(--ink)}#page .one{grid-template-columns:minmax(0,1fr)}#page .slim{padding-block:28px}
+#w-say{margin:10px 0 0;min-height:1.6em;max-width:none}
+.crumbs{max-width:1240px;margin:0 auto 28px;min-height:48px;align-items:center}.crumbs button{font:600 16px Outfit,Poppins,sans-serif;color:var(--ink);background:var(--coral);border:0;border-radius:24px;padding:0 20px;min-height:44px;cursor:pointer}.framed .crumbs{padding-right:200px}
+.index{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px 32px}.index .w{font-weight:600;font-size:20px}
+@media (max-width:820px){#page .in,#page .three{grid-template-columns:minmax(0,1fr)}.framed .crumbs{padding-right:0;padding-top:60px}}
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0 0 14px;font-size:16px}dt{font-weight:600}dd{margin:0;font-variant-numeric:tabular-nums}
 .sw{display:inline-block;width:22px;height:22px;border-radius:50%;margin-right:5px;vertical-align:-5px}
 @media (max-width:820px){.in,section:nth-of-type(even) .in{grid-template-columns:minmax(0,1fr)}section:nth-of-type(even) .fig{order:0}body{font-size:17px}}
@@ -45,7 +56,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0 0 14px;font
 </style>
 </head>
 <body>
-<main>
+<main id="top">
 <section style="background:#e3deff"><div class="in">
   <figure class="fig" id="hero"><canvas role="img" aria-label="A row of generated characters. Left of a movable line they are drawn as illustrations, right of it you see the hinged blocks underneath."></canvas>
     <div class="ctl"><label class="wide">Illustration <input id="wipe" type="range" min="0" max="100" value="52" aria-label="Move the line between illustration and physics"> Physics</label></div></figure>
@@ -53,43 +64,53 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0 0 14px;font
     <h1>How the ragdolls work</h1>
     <p class="try">Slide the line across the crowd.</p>
     <p>Every character exists twice. The physics sees 15 simple blocks joined by hinges. You see a smooth drawing that is wrapped around those blocks again for every frame. No picture of a person is stored anywhere.</p>
-    <nav aria-label="Topics"><a href="#generation">Generation</a><a href="#mesh">Noodle limbs</a><a href="#deformation">Deformation</a><a href="#cloth">Skirts</a><a href="#ragdoll">Ragdolls</a><a href="#kinematics">Kinematics</a><a href="#posing">Posing</a><a href="#paint">Paint</a></nav>
+    <p>Links with a dotted line lead to background pages, down to the very basics.</p>
+    <nav aria-label="Topics"><a href="#generation">Generation</a><a href="#mesh">Noodle limbs</a><a href="#deformation">Deformation</a><a href="#cloth">Skirts</a><a href="#ragdoll">Ragdolls</a><a href="#collision">Collisions</a><a href="#spring">Grabbing</a><a href="#kinematics">Kinematics</a><a href="#posing">Posing</a><a href="#paint">Paint</a><a href="#wiki">All background topics</a></nav>
   </div>
 </div></section>
 
-<section id="generation" style="background:#ffe3a6"><div class="in">
+<section id="generation" data-name="One number makes a person" style="background:#ffe3a6"><div class="in">
   <figure class="fig" id="gen"><canvas role="img" aria-label="Three characters made from three neighbouring seed numbers."></canvas>
     <div class="ctl"><label>Seed <input id="seed" type="number" min="0" max="999999" value="2026"></label><button id="next" type="button">Next seed</button><button id="same" type="button">Make this one again</button><label><input id="wild" type="checkbox"> Loosen the rules</label></div></figure>
   <div>
     <h2>One number makes a person</h2>
     <p class="try">Try a few seeds, then loosen the rules.</p>
-    <p><b>Procedural generation</b> means writing a recipe instead of drawing the result. The recipe asks for random values, such as an arm length or a hairstyle. The randomness starts from a <b>seed</b>: the same seed always gives the same list of “random” numbers, so always the same person. The seed next to it gives someone unrelated.</p>
+    <p><b>Procedural generation</b> means writing a recipe instead of drawing the result. The recipe asks for random values, such as an arm length or a hairstyle. The randomness starts from a <b><a data-w="random">seed</a></b>: the same seed always gives the same list of “random” numbers, so always the same person. The seed next to it gives someone unrelated.</p>
     <dl id="card"></dl>
-    <p>Randomness alone looks like noise. The style is in the rules: heads stay tiny, limbs stay thick, and a shirt never gets the same colour as the trousers. Each value may only vary within a range that still looks right.</p>
-    <details><summary>See the code</summary><pre>const k = kit(seed);           // a dice box that repeats itself
-const head = k.n(17, 23);      // a number in a range
+    <p>Randomness alone looks like noise. The style is in the rules: heads stay tiny, limbs stay thick, and a shirt never gets the same colour as the trousers. Each value may only <a data-w="lerp">vary within a range</a> that still looks right.</p>
+    <details><summary>See the code</summary><pre>// a dice box that repeats itself
+const k = kit(seed);
+
+// a number in a range
+const head = k.n(17, 23);
 const arm  = k.n(74, 104);
-const top   = k.not(CLOTH, skin);          // any colour but this
+
+// any colour but this
+const top   = k.not(CLOTH, skin);
 const pants = k.not(CLOTH, top, skin);
-const hair  = k.pick(['afro', 'bob', 'bun', /* … */]);</pre></details>
+const hair  = k.pick(['afro', 'bob', 'bun']);</pre></details>
   </div>
 </div></section>
 
-<section id="mesh" style="background:#c5f0e2"><div class="in">
+<section id="mesh" data-name="Noodle limbs" style="background:#c5f0e2"><div class="in">
   <figure class="fig" id="noodle"><canvas tabindex="0" role="application" aria-label="A noodle limb with three joints. Drag a joint, or use the arrow keys to move the hand end."></canvas>
     <div class="ctl"><label class="wide">Slices <input id="slices" type="range" min="2" max="30" value="12"><output id="slicesO"></output></label><label class="wide">Softness of the bend <input id="soft" type="range" min="2" max="98" value="62"></label><label><input id="ribs" type="checkbox" checked> Show construction</label></div></figure>
   <div>
     <h2>A limb is a line that gained weight</h2>
     <p class="try">Drag the three joints. Then lower the number of slices.</p>
-    <p>A shape that is calculated instead of modelled by hand is a <b>procedural mesh</b>. A limb takes four steps:</p>
-    <ol><li>Take three points: shoulder, elbow, wrist.</li><li>Replace the sharp corner with a curve.</li><li>Walk along that line. At each slice, measure half the limb’s width to both sides.</li><li>Connect the dots and fill.</li></ol>
-    <p>Because the width changes from slice to slice, one recipe gives upper arms, ankles and torsos. In 3D you would connect the slices with triangles. In this flat world an outline is enough.</p>
+    <p>A shape that is calculated instead of modelled by hand is a <b>procedural <a data-w="mesh">mesh</a></b>. A limb takes four steps:</p>
+    <ol><li>Take three points: shoulder, elbow, wrist.</li><li>Replace the sharp corner with a <a data-w="bezier">Bézier curve</a>.</li><li>Walk along that line. At each slice, measure half the limb’s width <a data-w="normal">straight out to both sides</a>.</li><li>Connect the dots and fill.</li></ol>
+    <p>Because the width <a data-w="easing">changes smoothly</a> from slice to slice, one recipe gives upper arms, ankles and torsos. In 3D you would connect the slices with triangles. In this flat world an outline is enough.</p>
     <p>With few slices you see corners at the bend. The first version of the app used 16 and had visibly angular knees; now it uses 30.</p>
+    <div class="math"><span class="tex block" data-tex="\vec p(t)\pm w(t)\,\hat n(t)">p(t) ± w(t)·n(t)</span></div><p>In symbols: <span class="tex" data-tex="\vec p">p</span> is the point on the line, <span class="tex" data-tex="\hat n">n</span> the direction straight out, and <span class="tex" data-tex="w">w</span> half the width.</p>
     <details><summary>See the code</summary><pre>for (let i = 0; i &lt;= slices; i++) {
   const t = i / slices;
-  const p = curve.p(t);        // a point on the middle line
-  const n = curve.n(t);        // the direction sideways
-  const w = curve.w(t);        // half the width here
+  // a point on the middle line
+  const p = curve.p(t);
+  // the direction sideways
+  const n = curve.n(t);
+  // half the width here
+  const w = curve.w(t);
   left.push([p.x + n.x * w, p.y + n.y * w]);
   right.push([p.x - n.x * w, p.y - n.y * w]);
 }
@@ -97,99 +118,187 @@ fillShape([...left, ...right.reverse()]);</pre></details>
   </div>
 </div></section>
 
-<section id="deformation" style="background:#ffd3dc"><div class="in">
+<section id="deformation" data-name="Bending without breaking" style="background:#ffd3dc"><div class="in">
   <figure class="fig" id="bend"><canvas role="img" aria-label="The same bent arm drawn in three ways: as two cut-outs, with a round joint, and as a noodle."></canvas>
     <div class="ctl"><label class="wide">Bend <input id="angle" type="range" min="0" max="150" value="95"><output id="angleO"></output></label></div></figure>
   <div>
     <h2>Bending without breaking</h2>
     <p class="try">Bend all three arms and watch the elbows.</p>
     <p><b>Deformation</b> is changing a shape while it stays one piece. Two loose rectangles tear open at the elbow. A disc over the joint hides the gap, as in a paper puppet, but the stripes still jump. The noodle has no seam, because it is not two parts.</p>
-    <p>The trick is to never bend the old shape. Only the joints move. The limb is then built again from scratch, for every limb, in every frame. Sleeves and stripes are slices of that same tube, so they follow the bend for free.</p>
+    <p>The trick is to never bend the old shape. Only the joints move. The <a data-w="mesh">mesh</a> is then built again from scratch, for every limb, in every frame. Sleeves and stripes are slices of that same tube, so they follow the bend for free.</p>
     <details><summary>See the code</summary><pre>// every frame, for every arm
-const arm = noodle(shoulder, elbow, wrist, 40, 34, 20);
-tube(arm, 0, 1);       fill(skin);     // the whole arm
-tube(arm, 0, .5, 2.5); fill(shirt);    // a short sleeve: the first half, a bit wider</pre></details>
+const arm = noodle(shoulder, elbow, wrist,
+                   40, 34, 20);
+
+// the whole arm
+tube(arm, 0, 1);
+fill(skin);
+
+// a short sleeve: the first half, a bit wider
+tube(arm, 0, .5, 2.5);
+fill(shirt);</pre></details>
   </div>
 </div></section>
 
-<section id="cloth" style="background:#fff3df"><div class="in">
+<section id="cloth" data-name="Skirts" style="background:#fff3df"><div class="in">
   <figure class="fig" id="hull"><canvas tabindex="0" role="application" aria-label="A skirt around two legs. Drag a knee, or use the slider."></canvas>
     <div class="ctl"><label class="wide">Stride <input id="stride" type="range" min="0" max="75" value="38"></label><label><input id="pins" type="checkbox" checked> Show construction</label></div></figure>
   <div>
     <h2>A skirt is a rubber band</h2>
     <p class="try">Drag the knees apart.</p>
-    <p>The skirt is not simulated cloth. Imagine pins around the hips and around both thighs, and a rubber band that snaps around all of them. That outline is called the <b>convex hull</b>. When a leg swings, the band stretches along with it.</p>
+    <p>The skirt is not simulated cloth. Imagine pins around the hips and around both thighs, and a rubber band that snaps around all of them. That outline is called the <b><a data-w="hull">convex hull</a></b>. When a leg swings, the band stretches along with it.</p>
     <p>It ignores folds and gravity, but in a flat drawing it reads as fabric straight away. Good procedural art often looks for the cheapest shape that convinces.</p>
     <details><summary>See the code</summary><pre>const pins = [];
 for (const leg of legs)
-  pins.push(...circle(leg.hip, 34), ...circle(leg.thigh, 28));
-fillShape(hull(pins));       // the tightest outline around all pins</pre></details>
+  pins.push(...circle(leg.hip, 34),
+            ...circle(leg.thigh, 28));
+
+// the tightest outline around all pins
+fillShape(hull(pins));</pre></details>
   </div>
 </div></section>
 
-<section id="ragdoll" style="background:#c9d3ff"><div class="in">
+<section id="ragdoll" data-name="Ragdolls" style="background:#c9d3ff"><div class="in">
   <figure class="fig" id="doll"><canvas class="can" role="application" aria-label="A live ragdoll and a plant. Drag them with the mouse or a finger."></canvas>
     <div class="ctl"><label class="wide">Rounds of correction <input id="iters" type="range" min="1" max="12" value="8"><output id="itersO"></output></label><label><input id="lim" type="checkbox" checked> Joint limits</label><label><input id="bones" type="checkbox"> Show the blocks</label><button id="drop" type="button">Drop another</button></div></figure>
   <div>
     <h2>Falling is solving small arguments</h2>
     <p class="try">Pick someone up by a foot. Then try one round of correction, or no joint limits.</p>
-    <p>A <b>ragdoll</b> is a set of solid blocks with hinges and no muscles. In each small time step, gravity speeds every block up as if it were alone. That pulls the hinges apart and pushes blocks into the floor, so the computer corrects them one by one. Every correction disturbs the neighbours, which is why it goes round several times. With too few rounds the body stretches like chewing gum. Tick “Show the blocks” to see the hinges drift apart. (Below five rounds this figure also takes bigger steps and drops the solver’s shortcuts, to make that easy to see.)</p>
-    <p>The app takes up to 120 of these steps per second, with 8 rounds each. <b>Joint limits</b> keep a neck from turning all the way around.</p>
-    <p>Dragging is one extra rule: a strong spring between your pointer and the exact spot you grabbed. The rest of the body hangs from there. Plant stems are hinges too, with a spring that steers each leaf back to its place.</p>
-    <details><summary>See the code</summary><pre>new planck.RevoluteJoint({              // a hinge
+    <p>A <b>ragdoll</b> is a set of solid blocks with hinges and no muscles. In each <a data-w="integration">small time step</a>, <a data-w="motion">gravity</a> speeds every block up as if it were alone. That pulls the hinges apart and pushes blocks into the floor, so the computer <a data-w="constraints">corrects them one by one</a>. Every correction disturbs the neighbours, which is why it goes round several times. With too few rounds the body stretches like chewing gum. Tick “Show the blocks” to see the hinges drift apart. The small yellow dots are the places where blocks touch. (Below five rounds this figure also takes bigger steps and drops the solver’s shortcuts, to make that easy to see.)</p>
+    <p>The app takes <a data-w="timestep">up to 120 of these steps per second</a>, with 8 rounds each. <b>Joint limits</b> keep a neck from turning all the way around.</p>
+    <p>Dragging is one extra rule: a strong spring between your pointer and the exact spot you grabbed. The rest of the body hangs from there. <a href="#spring">More about that spring</a> further down. Plant stems are hinges too, with a spring that steers each leaf back to its place.</p>
+    <details><summary>See the code</summary><pre>// a hinge
+new planck.RevoluteJoint({
   bodyA: upperArm, bodyB: forearm,
   localAnchorA: elbow, localAnchorB: top,
   enableLimit: true,
-  lowerAngle: -2.5, upperAngle: 2.5     // in radians
+  // in radians
+  lowerAngle: -2.5, upperAngle: 2.5
 });
-world.step(1 / 120, 8, 3);              // time, rounds for speed, rounds for position</pre>
+
+// time, rounds for speed, rounds for position
+world.step(1 / 120, 8, 3);</pre>
     <p style="margin-top:12px">The solver is <a href="https://github.com/piqnt/planck.js">Planck.js</a>, a JavaScript version of Box2D. The bodies, hinges and drawings are made by the app.</p></details>
   </div>
 </div></section>
 
-<section id="kinematics" style="background:#ffd2c0"><div class="in">
+<section id="collision" data-name="Collisions" style="background:#c5f0e2"><div class="in">
+  <figure class="fig" id="hit"><canvas tabindex="0" role="application" aria-label="Two blocks and the shadows they cast on a wall. Drag a block, or move the blue one with the arrow keys."></canvas>
+    <div class="ctl"><label class="wide">Lamp direction <input id="lamp" type="range" min="0" max="179" value="105"></label><label><input id="auto" type="checkbox"> Find the best direction</label><label class="wide">Turn the blue block <input id="turn" type="range" min="-180" max="180" value="28"></label><button id="apart2" type="button">Push apart</button><button id="swap" type="button">Other shape</button></div>
+    <p id="verdict" role="status" style="margin:8px 0 0;font-size:16px;min-height:3.1em"></p></figure>
+  <div>
+    <h2>Two blocks and a lamp</h2>
+    <p class="try">Turn the lamp until you see a gap between the shadows. Then drag the blocks into each other and try again.</p>
+    <p>How does a computer know that a forearm touches a flowerpot? It shines a lamp on both blocks and looks at their <a data-w="dot">shadows</a>. <b>One gap, from any direction, proves they don’t touch.</b> If there is no gap from any direction, they do.</p>
+    <p>There are endless directions, but only a few matter: <a data-w="normal">straight out</a> from each side of each block. Two blocks with eight and four sides need at most twelve checks. This is the <b>separating axis test</b>. It only works for shapes without dents, which is why every body part is a simple <b><a data-w="convex">convex</a></b> block, and why a desk is built from several.</p>
+    <p>If there is no gap, the direction where the shadows overlap least shows the shortest way out. That is the arrow. The yellow dots are the <b><a data-w="clip">contact points</a></b>, one or two of them, where the blocks <a data-w="bounce">push on each other</a>. Two dots let a mug stand flat on a desk. With one it would balance on a point.</p>
+    <p>With 60 people and props, testing every pair would take too long. So each block first gets a <a data-w="boxes">plain upright box</a>, drawn dashed here. Only if two boxes overlap does the lamp come out. The parts of one character skip the test with each other, or their own hips would push the thighs away.</p>
+    <div class="math"><span class="tex block" data-tex="\text{gap}(A,B)=\max_i\ \min_j\ \hat n_i\cdot(\vec b_j-\vec a_i)">gap(A, B) = max over i of min over j of n(i) · (b(j) − a(i))</span></div><p>In symbols: for each side <span class="tex" data-tex="i">i</span> of <span class="tex" data-tex="A">A</span>, look for the nearest corner <span class="tex" data-tex="j">j</span> of <span class="tex" data-tex="B">B</span>, and keep the largest of those distances. If it is above zero, the blocks don’t touch.</p>
+    <details><summary>See the code</summary><pre>// The largest gap, seen from the sides of a
+function largestGap(a, b) {
+  let best = -Infinity;
+  for (const side of a.sides) {
+    // how far in front of this side is each
+    // corner of b? The nearest one counts
+    const start = dot(side.normal, side.point);
+    const gaps = b.corners.map(c =&gt;
+      dot(side.normal, c) - start);
+    const gap = Math.min(...gaps);
+    best = Math.max(best, gap);
+  }
+  return best;
+}
+const touching = largestGap(a, b) &lt;= 0
+              &amp;&amp; largestGap(b, a) &lt;= 0;</pre>
+    <p style="margin-top:12px">Planck.js does this for the app. The figure has its own small version, so that it can show every step. Round shapes, such as heads, use a shorter test: how far is the centre from the block?</p></details>
+  </div>
+</div></section>
+
+<section id="spring" data-name="The grab spring" style="background:#ffd3dc"><div class="in">
+  <figure class="fig" id="hook"><canvas tabindex="0" role="application" aria-label="A briefcase hanging from your pointer on a spring, with a graph of the distance between them. Drag the pointer end, or move it with the arrow keys."></canvas>
+    <div class="ctl"><label class="wide">Stiffness <input id="hz" type="range" min="0.7" max="14" step="0.1" value="2"><output id="hzO"></output></label><label class="wide">Damping <input id="zeta" type="range" min="0" max="1.5" step="0.05" value="0.2"><output id="zetaO"></output></label><label class="wide">Strength <input id="pull" type="range" min="0.5" max="37.5" step="0.5" value="37.5"><output id="pullO"></output></label><button id="jerk" type="button">Give it a jerk</button><button id="asapp" type="button">Settings from the app</button></div></figure>
+  <div>
+    <h2>Your pointer is a spring</h2>
+    <p class="try">Give it a jerk. Then try the settings from the app.</p>
+    <p>When you grab an arm, it isn’t glued to your pointer. An invisible spring runs from the pointer to <a data-w="inside">the exact spot you grabbed</a>. Two <a data-w="force">forces</a> act on it:</p>
+    <ul><li><b>The spring</b> pulls harder the further the two are apart.</li><li><b><a data-w="drag">The damper</a></b> brakes: the faster the spot moves, the more it slows it down.</li></ul>
+    <p>With hardly any damping, the briefcase keeps bouncing for a while. With too much damping it creeps. At a damping of 1 it returns as fast as it can without swinging past. The app uses 0.9, just under that, so it feels quick and still a little alive.</p>
+    <p>Why not simply put the arm where the pointer is? A sudden jump would mean an enormous <a data-w="motion">speed</a>, and that would tear at every hinge. A spring turns the jump into a pull that the hinges can pass on. You also get throwing for free: let go, and the body keeps the speed it had.</p>
+    <p>The pull acts on one spot, not on the middle. That is why things <a data-w="force">swing and turn</a> around the place you hold them. <b>Strength</b> is the most the spring may pull, counted in times the weight. Below 1 it can’t even lift the briefcase.</p>
+    <div class="math"><span class="tex block" data-tex="\vec F=-k\,\vec x-c\,\vec v">F = −k·x − c·v</span></div><div class="math"><span class="tex block" data-tex="k=m\,\omega^2\qquad c=2m\,\zeta\,\omega\qquad\omega=2\pi f">k = m·ω²,   c = 2m·ζ·ω,   ω = 2π·f</span></div><p>In symbols: <span class="tex" data-tex="\vec x">x</span> is the arrow from the pointer to the grabbed spot, <span class="tex" data-tex="\vec v">v</span> its velocity, <span class="tex" data-tex="f">f</span> the stiffness slider and <span class="tex" data-tex="\zeta">ζ</span> the damping slider.</p>
+    <details><summary>See the code</summary><pre>new planck.MouseJoint({
+  // moves along with the mouse
+  target: pointer,
+  // stiffness: swings per second
+  frequencyHz: 7,
+  // 1 = no swinging past
+  dampingRatio: 0.9,
+  maxForce: 900 * mass
+}, ground, forearm, grabbedSpot);
+
+// what the spring wants, in every step
+const w = 2 * Math.PI * frequencyHz;
+const stiffness = mass * w * w;
+const damping = 2 * mass * dampingRatio * w;
+force = -stiffness * distance
+        - damping * speed;</pre>
+    <p style="margin-top:12px"><a data-w="integration">Calculated naively</a>, a stiff spring overshoots a bit more in every step until everything explodes. Planck.js treats the spring as a slightly soft hinge and solves it together with all the others, which keeps it calm. The price is a little hidden damping: even at 0 the bouncing dies out, and faster for a stiff spring. In pose mode the frequency is 14 instead of 7 and the spring may pull ten times as hard, because it has to drag the body through syrup.</p></details>
+  </div>
+</div></section>
+
+<section id="kinematics" data-name="Reaching" style="background:#ffd2c0"><div class="in">
   <figure class="fig" id="ik"><canvas tabindex="0" role="application" aria-label="An arm with a shoulder and an elbow. In inverse mode, drag the hand or use the arrow keys."></canvas>
     <div class="ctl"><button id="inv" type="button" aria-pressed="true">I place the hand</button><button id="fwd" type="button" aria-pressed="false">I set the angles</button><label id="flipL"><input id="flip" type="checkbox"> Bend the other way</label><label class="wide fk" hidden>Shoulder <input id="sh" type="range" min="-180" max="180"></label><label class="wide fk" hidden>Elbow <input id="el" type="range" min="-150" max="150"></label></div>
     <p id="read" style="margin:8px 0 0;font-size:16px"></p></figure>
   <div>
     <h2>Two ways to reach for a coffee</h2>
     <p class="try">Touch the mug by setting the angles. Then just place the hand.</p>
-    <p><b>Forward kinematics</b> starts at the shoulder: set each angle and see where the hand ends up. It is easy to calculate and annoying to aim. The app uses it once, to give a new character its starting pose.</p>
-    <p><b>Inverse kinematics</b> asks the opposite question: the hand has to be there, so what are the angles? With two bones you know all three sides of a triangle, and school geometry (the law of cosines) gives the corners. There are usually two answers, elbow up or elbow down. Outside the circle there are none, and the arm can only point.</p>
-    <details><summary>See the code</summary><pre>const d = Math.min(distance(shoulder, target), upper + fore);
-const inner = Math.acos((upper**2 + d**2 - fore**2) / (2 * upper * d));
-const shoulderAngle = angleTo(target) + side * inner;
-const elbow = move(shoulder, shoulderAngle, upper);</pre>
+    <p>An arm is a <a data-w="skeleton">hierarchical skeleton</a>: the hand hangs on the forearm, which hangs on the upper arm. <b>Forward kinematics</b> starts at the shoulder: set each <a data-w="angle">angle</a>, <a data-w="rotation">rotate</a> bone after bone, and see where the hand ends up. It is easy to calculate and annoying to aim. The app uses it once, to give a new character its starting pose.</p>
+    <p><b>Inverse kinematics</b> asks the opposite question: the hand has to be there, so what are the angles? With two bones you know all three sides of a triangle, and school geometry (<a data-w="cosines">the law of cosines</a>) gives the corners. There are usually two answers, elbow up or elbow down. Outside the circle there are none, and the arm can only point.</p>
+    <div class="math"><span class="tex block" data-tex="\alpha=\arccos\frac{a^2+d^2-b^2}{2ad}">α = arccos((a² + d² − b²) / 2ad)</span></div><p>In symbols: <span class="tex" data-tex="a">a</span> and <span class="tex" data-tex="b">b</span> are the upper arm and forearm, <span class="tex" data-tex="d">d</span> the distance to the hand, and <span class="tex" data-tex="\alpha">α</span> the angle between the upper arm and the straight line to the hand.</p>
+    <details><summary>See the code</summary><pre>const reach = upper + fore;
+const d = Math.min(reach,
+                   distance(shoulder, target));
+const inner = Math.acos(
+  (upper**2 + d**2 - fore**2) / (2 * upper * d));
+const angle = angleTo(target) + side * inner;
+const elbow = move(shoulder, angle, upper);</pre>
     <p style="margin-top:12px">This formula runs in the figure here. The app itself does it differently, as the next part shows.</p></details>
   </div>
 </div></section>
 
-<section id="posing" style="background:#ffe3a6"><div class="in">
+<section id="posing" data-name="Posing" style="background:#ffe3a6"><div class="in">
   <figure class="fig" id="pose"><canvas class="can" role="application" aria-label="A character that can be posed by dragging any part."></canvas>
     <div class="ctl"><label><input id="trunk" type="checkbox" checked> Trunk resists more</label><button id="again" type="button">Someone else</button></div></figure>
   <div>
     <h2>Posing a body in thick syrup</h2>
     <p class="try">Pull a hand up, then keep pulling until the body has to follow.</p>
-    <p>A whole body has 14 hinges, and there is no neat formula for that. Pose mode reuses the ragdoll instead. Gravity and collisions go off, and the air becomes as thick as syrup. You drag one point, the hinges hold everything together, and the solver finds angles that fit. That makes it inverse kinematics by simulation.</p>
+    <p>A whole body has 14 hinges, and there is <a data-w="fabrik">no neat formula</a> for that. Pose mode reuses the ragdoll instead. Gravity and collisions go off, and the air becomes <a data-w="drag">as thick as syrup</a>. You drag one point, the hinges hold everything together, and <a data-w="constraints">the solver</a> finds angles that fit. That makes it inverse kinematics by simulation.</p>
     <p>The trunk gets about ten times more syrup than the limbs. So the arm moves first, and the body only follows once the arm is stretched. Switch that off and the figure feels like a wet towel.</p>
+    <div class="math"><span class="tex block" data-tex="\vec v\leftarrow\frac{\vec v}{1+c\,\Delta t}">v ← v / (1 + c·Δt)</span></div><p>In symbols: in each step of <span class="tex" data-tex="\Delta t">Δt</span> seconds, the syrup <span class="tex" data-tex="c">c</span> divides the velocity. For the trunk <span class="tex" data-tex="c=260">c = 260</span>, for the limbs <span class="tex" data-tex="c=25">c = 25</span>.</p>
     <details><summary>See the code</summary><pre>world.setGravity(0);
 for (const part of body)
-  part.setLinearDamping(part.isTrunk ? 260 : 25);   // the syrup</pre></details>
+  // the syrup
+  part.setLinearDamping(part.isTrunk ? 260 : 25);</pre></details>
   </div>
 </div></section>
 
-<section id="paint" style="background:#e3deff"><div class="in">
+<section id="paint" data-name="Paint" style="background:#e3deff"><div class="in">
   <figure class="fig" id="layers"><canvas role="img" aria-label="A character pulled apart into the layers it is painted in."></canvas>
     <div class="ctl"><label class="wide">Pull apart <input id="apart" type="range" min="0" max="100" value="100"></label><label><input id="speck" type="checkbox" checked> Grain</label><button id="other" type="button">Someone else</button></div></figure>
   <div>
     <h2>Flat, but in the right order</h2>
     <p class="try">Push the layers back together. Switch the grain off.</p>
-    <p>There is no depth in the picture, only order. The far arm is painted first and the near arm last, so each layer covers the one before. This is the <b>painter’s algorithm</b>. The far limbs are also a shade darker, and that is enough to suggest space.</p>
-    <p>The speckles are one small texture of random dots, dense on one side and thinning out to the other. It is stamped inside the outline of a sleeve, a leg or a torso, and turns along with the bone.</p>
-    <details><summary>See the code</summary><pre>const layers = [farArm, backHair, farLeg, nearLeg, torso, head, nearArm];
+    <p>There is no depth in the picture, only order. The far arm is painted first and the near arm last, so each layer covers the one before. This is the <b>painter’s algorithm</b>. The far limbs are also <a data-w="lerp">a shade darker</a>, and that is enough to suggest space.</p>
+    <p>The speckles are <a data-w="grain">one small texture of random dots</a>, dense on one side and thinning out to the other. It is stamped inside the outline of a sleeve, a leg or a torso, and <a data-w="transform">turns along with the bone</a>.</p>
+    <details><summary>See the code</summary><pre>const layers = [
+  farArm, backHair, farLeg, nearLeg,
+  torso, head, nearArm
+];
 layers.forEach(paint => paint());
 
-clip(sleeve);                // paint only inside this outline
+// paint only inside this outline
+clip(sleeve);
 drawImage(grain, …);</pre></details>
   </div>
 </div></section>
@@ -200,51 +309,16 @@ drawImage(grain, …);</pre></details>
   <p id="back"><a href="./"><b>Go and drop some colleagues</b></a></p>
 </div></div></section>
 </main>
+<div id="page" hidden></div>
 
 <script src="planck.min.js"></script>
 <script src="ragdolls.js"></script>
+<script src="figures.js"></script>
+<script src="notation.js"></script>
+<script src="wiki.js"></script>
 <script>
 {
-const $ = id => document.getElementById(id), figs = [], NAVY = C.navy;
-if (window.top !== window.self) $('back').remove();        // inside the app the "Back to the canvas" button does this
-
-/* ───────── a figure: a canvas with its own drawing scale and, if needed, its own physics world ───────── */
-function figure(id, H, o) {
-  const c = $(id).querySelector('canvas'), f = { c, H, W: 800, S: 1, x: c.getContext('2d'), seen: false, things: [], posing: !!o.posing, held: new Map(), ...o };
-  const size = () => { const d = Math.min(devicePixelRatio || 1, 2), w = c.clientWidth, h = c.clientHeight; if (!w) return; c.width = w * d; c.height = h * d; f.S = h / H; f.W = w / f.S; use(f); f.sized?.(); done(f); };
-  if (o.physics) { use(f); f.world = world = newWorld(); if (f.posing) world.setGravity(new planck.Vec2(0, 0)); done(f); }
-  figs.push(f); f.watch = new ResizeObserver(size); f.watch.observe(c); size();
-  const at = e => { const r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) / f.S, y: (e.clientY - r.top) / f.S - (o.physics ? H : 0) }; };
-  const grab = f.grab && ((p, slop) => { use(f); const q = f.grab(p, slop); done(f); return q; });
-  if (grab) {
-    // Scrolling keeps working on a phone unless the finger lands on something that can be dragged.
-    c.addEventListener('touchstart', e => { if (grab(at(e.changedTouches[0]), 26 / f.S)) e.preventDefault(); }, { passive: false });
-    c.addEventListener('pointerdown', e => { const p = at(e), h = grab(p, (e.pointerType === 'mouse' ? 10 : 26) / f.S); if (!h) return; c.setPointerCapture(e.pointerId); use(f); f.held.set(e.pointerId, f.down ? f.down(h, p) : h); done(f); c.classList.add('held'); });
-    c.addEventListener('pointermove', e => { const h = f.held.get(e.pointerId), p = at(e); if (h) { p.x = Math.max(0, Math.min(f.W, p.x)); use(f); f.move(h, p); done(f); } else if (e.pointerType === 'mouse') c.style.cursor = grab(p, 10 / f.S) ? 'grab' : 'default'; });
-    const end = e => { const h = f.held.get(e.pointerId); if (!h) return; f.held.delete(e.pointerId); use(f); f.up?.(h); done(f); c.classList.remove('held'); };
-    c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
-  }
-  if (f.key) c.addEventListener('keydown', e => { const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (k) { e.preventDefault(); f.key(k[0] * 12, k[1] * 12); } });
-  return f;
-}
-const use = f => { g = f.x; posing = f.posing; things = f.things; if (f.world) world = f.world; };
-const done = f => { f.things = things; };
-const dragging = {                                             // the same grabbing as in the app
-  grab: (p, slop) => pickAt(p, slop), down: (h, p) => ({ ...h, j: pin(h.t, h.b, p), p }),
-  move(h, p) { h.p = p; h.j.setTarget(V(p.x, Math.min(0, p.y))); }, up(h) { unpin(h.j, h.b); if (posing) still(); } };
-const clear = () => { things.forEach(t => t.bodies.forEach(b => world.destroyBody(b))); things = []; };
-const eye = new IntersectionObserver(es => es.forEach(e => { figs.find(f => f.c === e.target).seen = e.isIntersecting; }), { rootMargin: '100px' });
-
-/* The hidden half: blocks and hinges. */
-function blocks(t) {
-  for (const b of t.bodies) at(b, () => { for (let f = b.getFixtureList(); f; f = f.getNext()) { const s = f.getShape(); g.beginPath(); if (s.m_vertices) s.m_vertices.forEach(v => g.lineTo(v.x * U, v.y * U)); else g.arc(s.m_p.x * U, s.m_p.y * U, s.m_radius * U, 0, TAU); g.closePath(); fill('#ffffffd9'); line(NAVY, 2.5); } });
-  for (const b of t.bodies) if (b.joint) { const p = pt(b, 0, 0); dot(p.x, p.y, 6.500, C.coral); }
-}
-const text = (s, x, y, f, c = NAVY) => { g.font = `600 ${15 / f.S}px Outfit,Poppins,sans-serif`; g.textAlign = 'center'; g.fillStyle = c; g.fillText(s, x, y); };
-const handle = (p, f) => { dot(p.x, p.y, 13 / f.S, NAVY); dot(p.x, p.y, 8 / f.S, C.coral); };
-const near = (p, list, slop) => list.reduce((a, q) => { const d = Math.hypot(p.x - q.x, p.y - q.y); return d < slop + 24 && (!a || d < a[1]) ? [q, d] : a; }, null)?.[0];
-const stand = (t, x, floor) => { const e = Math.max(...t.bodies.slice(4, 10).map(b => pt(b, 0, 13).y)); shift(t, x - pt(t.bodies[0], 0, 0).x, floor - e); };
-
+if (window.top !== window.self) { $('back').remove(); document.body.classList.add('framed'); }        // inside the app the "Back to the canvas" button does this
 /* 1. skin and skeleton */
 figure('hero', 600, { posing: true, physics: true, sized() { clear(); const n = Math.max(3, Math.min(6, Math.floor(this.W / 170))); for (let i = 0; i < n; i++) stand(build('person', [11, 24, 5, 37, 42, 58][i], 0, 0), (i + .5) * this.W / n, -34); },
   draw(time) { const x = this.W * $('wipe').value / 100; for (const [l, w, fn] of [[0, x, t => t.draw(time)], [x, this.W - x, blocks]]) { g.save(); g.beginPath(); g.rect(l, -this.H, w, this.H); g.clip(); things.forEach(fn); g.restore(); } seg(NAVY, 4, x, -this.H, x, 0); dot(x, -this.H * .93, 12, C.coral); },
@@ -267,7 +341,6 @@ $('wild').onchange = () => refill(gen);
 
 /* 3. the noodle */
 const joints = [{ u: .24, v: .24 }, { u: .7, v: .4 }, { u: .36, v: .8 }];
-const place = (f, list) => list.forEach(q => { q.x = q.u * f.W; q.y = q.v * f.H; }), put = (f, q, p) => { q.u = Math.max(.06, Math.min(.94, p.x / f.W)); q.v = Math.max(.08, Math.min(.92, p.y / f.H)); };
 const nood = figure('noodle', 600, { draw() { place(this, joints); const [a, b, c] = joints, N = +$('slices').value, z = noodle(a, b, c, 130, 104, 56, $('soft').value / 100); $('slicesO').value = N;
     tube(z, 0, 1, 0, 1, 1, null, N); fill(C.coral);
     if (!$('ribs').checked) return handle(a, this), handle(b, this), handle(c, this);
@@ -305,11 +378,83 @@ const doll = figure('doll', 640, { physics: true, ...dragging,
   limits() { things.forEach(t => t.kind === 'person' && t.bodies.forEach(b => b.joint?.enableLimit($('lim').checked))); },
   tick(dt) { const n = +$('iters').value; $('itersO').value = n; springs(); if (n > 4) { world.setWarmStarting(true); return world.step(dt, n, 3); }
     this.beat = (this.beat + 1) % 3 || 0; if (!this.beat) { world.setWarmStarting(false); world.step(dt * 3, n, 1); } },
-  draw(time) { for (const t of things) $('bones').checked ? blocks(t) : t.draw(time); for (const h of this.held.values()) { const a = h.j.getAnchorB(); seg(NAVY, 3, a.x * U, a.y * U, h.p.x, h.p.y); dot(a.x * U, a.y * U, 9, C.coral); } } });
+  draw(time) { for (const t of things) $('bones').checked ? blocks(t) : t.draw(time);
+    if ($('bones').checked) for (let c = world.getContactList(); c; c = c.getNext()) if (c.isTouching()) { const m = c.getWorldManifold(null); for (let i = 0; i < c.getManifold().pointCount; i++) { dot(m.points[i].x * U, m.points[i].y * U, 6, NAVY); dot(m.points[i].x * U, m.points[i].y * U, 4, C.gold); } }
+    for (const h of this.held.values()) { const a = h.j.getAnchorB(); seg(NAVY, 3, a.x * U, a.y * U, h.p.x, h.p.y); dot(a.x * U, a.y * U, 9, C.coral); } } });
 $('drop').onclick = () => { use(doll); doll.more(80 + Math.random() * (doll.W - 160)); done(doll); };
 $('lim').onchange = () => { use(doll); doll.limits(); things.forEach(t => t.bodies.forEach(b => b.setAwake(true))); done(doll); };
 
-/* 7. two-bone kinematics */
+/* 7. collision: the separating axis test on two of the app's own blocks */
+const corners = (shape, k) => { const v = shape.m_vertices.map(q => ({ x: q.x * U * k, y: q.y * U * k })), cx = v.reduce((a, q) => a + q.x, 0) / v.length, cy = v.reduce((a, q) => a + q.y, 0) / v.length; return v.map(q => ({ x: q.x - cx, y: q.y - cy })); };
+const others = [['flowerpot', props.plant(kit(9)).fix, 1.9], ['foot', box(0, 0, 44, 19), 3.6], ['chest', capsule(4, 84, 84, 66), 2], ['laptop screen', box(0, 0, 116, 72), 1.4]];
+const one = { v: corners(capsule(0, 88, 34, 22), 2.3), u: .43, w: .3, a: .5, c: C.blue }, two = { u: .66, w: .36, a: -.2, c: C.coral };
+let other = 0; const pickShape = () => { const [name, f, k] = others[other]; two.v = corners([].concat(f)[0], k); two.name = name; }; pickShape();
+const dt2 = (a, b) => a.x * b.x + a.y * b.y;
+function sat(A, B) { // A, B: corner lists. Returns the direction with the largest gap (or the smallest overlap).
+  let best = { gap: -1e9 };
+  for (const [P, Q, own] of [[A, B, 1], [B, A, 0]]) { const m = { x: P.reduce((a, q) => a + q.x, 0) / P.length, y: P.reduce((a, q) => a + q.y, 0) / P.length };
+    P.forEach((p, i) => { const q = P[(i + 1) % P.length], l = Math.hypot(q.x - p.x, q.y - p.y); let n = { x: (q.y - p.y) / l, y: (p.x - q.x) / l }; if (n.x * (p.x - m.x) + n.y * (p.y - m.y) < 0) n = { x: -n.x, y: -n.y };
+      const gap = Math.min(...Q.map(c => dt2(n, c))) - dt2(n, p); if (gap > best.gap + .01) best = { gap, n, p, q, P, Q, own }; }); }
+  // contact points: the facing side of the other block, trimmed to the width of this side
+  best.touch = []; if (best.gap <= 0) { const { n, p, q, Q } = best; let e = null, low = 9; Q.forEach((c, i) => { const d = Q[(i + 1) % Q.length], l = Math.hypot(d.x - c.x, d.y - c.y), m = { x: Q.reduce((a, z) => a + z.x, 0) / Q.length, y: Q.reduce((a, z) => a + z.y, 0) / Q.length }; let k = { x: (d.y - c.y) / l, y: (c.x - d.x) / l }; if (k.x * (c.x - m.x) + k.y * (c.y - m.y) < 0) k = { x: -k.x, y: -k.y }; if (dt2(k, n) < low) { low = dt2(k, n); e = [c, d]; } });
+    const l = Math.hypot(q.x - p.x, q.y - p.y), t = { x: (q.x - p.x) / l, y: (q.y - p.y) / l }, lo = dt2(t, p), hi = dt2(t, q), a = dt2(t, e[0]), b = dt2(t, e[1]);
+    const at = v => { const s = Math.abs(b - a) < 1e-6 ? 0 : (v - a) / (b - a); return { x: e[0].x + (e[1].x - e[0].x) * s, y: e[0].y + (e[1].y - e[0].y) * s }; };
+    if (Math.max(a, b) >= lo && Math.min(a, b) <= hi) best.touch = [a, b].map(v => at(Math.max(lo, Math.min(hi, v)))).filter(c => dt2(n, c) - dt2(n, p) <= 0); }
+  return best; }
+const hits = figure('hit', 600, {
+  world2(o) { const c = Math.cos(o.a), s = Math.sin(o.a); o.x = o.u * this.W; o.y = o.w * this.H; return o.v.map(q => ({ x: o.x + q.x * c - q.y * s, y: o.y + q.x * s + q.y * c })); },
+  draw() { one.a = $('turn').value * Math.PI / 180; const A = this.world2(one), B = this.world2(two), best = sat(A, B), auto = $('auto').checked, count = A.length + B.length;
+    // ease towards the chosen direction, so the wall swings round instead of jumping
+    const goal = auto ? Math.atan2(best.n.y, best.n.x) : $('lamp').value * Math.PI / 180; let d = (goal - (this.dir ??= goal)) % Math.PI; if (d > Math.PI / 2) d -= Math.PI; if (d < -Math.PI / 2) d += Math.PI; this.dir += matchMedia('(prefers-reduced-motion:reduce)').matches || Math.abs(d) < .002 ? d : d * .16;
+    if (auto) $('lamp').value = Math.round(((goal * 180 / Math.PI) % 180 + 180) % 180);
+    const n = { x: Math.cos(this.dir), y: Math.sin(this.dir) }, t = n.x < 0 || (n.x < 1e-6 && n.y > 0) ? { x: n.y, y: -n.x } : { x: -n.y, y: n.x }, mid = { x: this.W / 2, y: this.H * .4 }, far = 285, on = (v, h = far) => { const k = v - dt2(n, mid); return { x: mid.x + n.x * k + t.x * h, y: mid.y + n.y * k + t.y * h }; };
+    const range = P => { const v = P.map(q => dt2(n, q)); return [Math.min(...v), Math.max(...v)]; }, ra = range(A), rb = range(B), gap = Math.max(ra[0] - rb[1], rb[0] - ra[1]);
+    // light beams, wall and shadows
+    for (const [P, [lo, hi], c] of [[A, ra, one.c], [B, rb, two.c]]) { const e = [lo, hi].map(v => P.find(q => Math.abs(dt2(n, q) - v) < .01)), f = [lo, hi].map(v => on(v)); g.globalAlpha = .13; poly([[e[0].x, e[0].y], [e[1].x, e[1].y], [f[1].x, f[1].y], [f[0].x, f[0].y]], c); g.globalAlpha = 1; }
+    const a0 = on(dt2(n, mid) - 900, far + 8), a1 = on(dt2(n, mid) + 900, far + 8); seg(NAVY, 5, a0.x, a0.y, a1.x, a1.y);
+    const bar = (lo, hi, c, w, h = far - 5) => { const p = on(lo, h), q = on(hi, h); g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'butt'; g.stroke(); };
+    bar(...ra, one.c, 18); bar(...rb, two.c, 18); if (gap <= 0) bar(Math.max(ra[0], rb[0]), Math.min(ra[1], rb[1]), NAVY, 18);
+    else { const v = ra[0] > rb[1] ? (ra[0] + rb[1]) / 2 : (rb[0] + ra[1]) / 2, p = on(v, -700), q = on(v, far); g.setLineDash([12, 14]); seg('#0e8f83', 5, p.x, p.y, q.x, q.y); g.setLineDash([]); }
+    // upright boxes, then the blocks
+    const bb = [A, B].map(P => [Math.min(...P.map(q => q.x)), Math.min(...P.map(q => q.y)), Math.max(...P.map(q => q.x)), Math.max(...P.map(q => q.y))]), near2 = bb[0][0] < bb[1][2] && bb[1][0] < bb[0][2] && bb[0][1] < bb[1][3] && bb[1][1] < bb[0][3];
+    poly(B.map(q => [q.x, q.y]), two.c); poly(A.map(q => [q.x, q.y])); g.globalAlpha = .86; fill(one.c); g.globalAlpha = 1;
+    g.setLineDash([5, 9]); for (const q of bb) { g.beginPath(); g.rect(q[0], q[1], q[2] - q[0], q[3] - q[1]); line(near2 ? NAVY : '#1f1b4d77', 2.5); } g.setLineDash([]);
+    if (auto && best.gap <= 0) { const m = best.own ? -1 : 1, k = -best.gap, c = best.touch.length ? { x: best.touch.reduce((a, q) => a + q.x, 0) / best.touch.length, y: best.touch.reduce((a, q) => a + q.y, 0) / best.touch.length } : { x: one.x, y: one.y }, L = k + 46, e = { x: c.x + best.n.x * m * L, y: c.y + best.n.y * m * L }, w = { x: -best.n.y, y: best.n.x };
+      for (const [col, th] of [[NAVY, 14], ['#fff', 7]]) { seg(col, th, c.x, c.y, e.x, e.y); seg(col, th, e.x - best.n.x * m * 18 + w.x * 15, e.y - best.n.y * m * 18 + w.y * 15, e.x, e.y, e.x - best.n.x * m * 18 - w.x * 15, e.y - best.n.y * m * 18 - w.y * 15); }
+      for (const q of best.touch) { dot(q.x, q.y, 11, NAVY); dot(q.x, q.y, 7.5, C.gold); } }
+    this.best = best; $('apart2').disabled = best.gap > 0;
+    const msg = !near2 ? 'The upright boxes don’t even overlap, so the computer stops here. ' + (gap > 0 ? 'The lamp agrees: there is a gap.' : 'No lamp needed.')
+      : gap > 0 && (!auto || best.gap > 0) ? 'There is a gap between the shadows. These blocks don’t touch, and no other direction needs checking.'
+      : !auto ? 'The shadows overlap from here. That proves nothing yet: try another direction.'
+      : best.gap > 0 ? 'Swinging the lamp round…' : `No gap in any of the ${count} directions: they touch. The shortest way out is ${Math.max(1, Math.round(-best.gap))} units along the arrow, with ${best.touch.length} contact point${best.touch.length === 1 ? '' : 's'}.`;
+    if ($('verdict').textContent !== msg) $('verdict').textContent = msg; },
+  inside: (p, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i].y > p.y) !== (P[j].y > p.y) && p.x < (P[j].x - P[i].x) * (p.y - P[i].y) / (P[j].y - P[i].y) + P[i].x) c = !c; return c; },
+  grab(p) { for (const o of [one, two]) if (this.inside(p, this.world2(o))) return { o }; }, down: (h, p) => ({ o: h.o, dx: p.x - h.o.x, dy: p.y - h.o.y }),
+  to(o, x, y) { o.u = Math.max(.12, Math.min(.88, x / this.W)); o.w = Math.max(.12, Math.min(.66, y / this.H)); }, move(h, p) { this.to(h.o, p.x - h.dx, p.y - h.dy); }, key(x, y) { this.to(one, one.x + x, one.y + y); } });
+$('lamp').oninput = () => { $('auto').checked = false; };
+$('swap').onclick = () => { other = (other + 1) % others.length; pickShape(); };
+$('apart2').onclick = () => { const b = hits.best; if (b.gap > 0) return; const m = (b.own ? -1 : 1) * (-b.gap + 1); hits.to(one, one.x + b.n.x * m, one.y + b.n.y * m); };
+
+/* 8. the spring between pointer and body: the app's own pin(), with adjustable settings */
+const BASE = -150;                                              // the floor; the graph is drawn below it
+const hook = figure('hook', 640, { physics: true, trail: [],
+  sized() { if (!things.length) { wall(0, 600 + BASE, 9000, 600, CAT.floor); this.case = build('briefcase', 3, this.W / 2, -390); const b = this.case.bodies[0]; b.setTransform(b.getPosition(), 0); b.setLinearDamping(0); this.goal = { x: this.W / 2, y: -470 }; this.j = pin(this.case, b, { x: this.W / 2, y: -440 }); this.aim(); }
+    this.goal.x = Math.min(this.goal.x, this.W - 60); this.aim(); },
+  aim() { this.j.setTarget(V(this.goal.x, this.goal.y)); this.case.bodies[0].setAwake(true); },
+  tick(dt) { const b = this.case.bodies[0]; this.j.setFrequency(+$('hz').value); this.j.setDampingRatio(+$('zeta').value); this.j.setMaxForce(b.getMass() * 24 * $('pull').value); world.step(dt, 8, 3);
+    const a = this.j.getAnchorB(); this.trail.push(Math.hypot(a.x * U - this.goal.x, a.y * U - this.goal.y)); if (this.trail.length > 480) this.trail.shift(); },
+  draw() { $('hzO').value = (+$('hz').value).toFixed(1); $('zetaO').value = (+$('zeta').value).toFixed(2); $('pullO').value = $('pull').value + '×';
+    g.fillStyle = '#1f1b4d14'; g.fillRect(0, BASE, this.W, -BASE); this.case.draw();
+    const a = this.j.getAnchorB(), A = { x: a.x * U, y: a.y * U }, G = this.goal, l = Math.hypot(A.x - G.x, A.y - G.y), n = l > 1 ? { x: (A.y - G.y) / l, y: (G.x - A.x) / l } : { x: 1, y: 0 }, wide = Math.max(5, 20 - l * .03), P = [G.x, G.y];
+    for (let i = 1; i < 16; i++) { const t = i / 16, s = i % 2 ? wide : -wide; P.push(G.x + (A.x - G.x) * t + n.x * s, G.y + (A.y - G.y) * t + n.y * s); } seg(C.wine, 4.5, ...P, A.x, A.y); dot(A.x, A.y, 9, NAVY); dot(A.x, A.y, 5.5, C.gold); handle(G, this);
+    // the last four seconds of the distance, newest on the right
+    const top = Math.max(120, ...this.trail), y = v => -22 - v / top * 84; seg('#1f1b4d55', 2, 20, y(0), this.W - 20, y(0)); g.beginPath(); this.trail.forEach((v, i) => g.lineTo(this.W - 20 - (this.trail.length - 1 - i) * (this.W - 40) / 480, y(v))); line(C.coral, 5);
+    g.font = `600 ${14 / this.S}px Outfit,Poppins,sans-serif`; g.textAlign = 'left'; g.fillStyle = NAVY; g.fillText('Distance to the pointer, last 4 seconds', 22, BASE + 26); },
+  grab(p, s) { return near(p, [this.goal], s + 8); }, move(q, p) { q.x = Math.max(40, Math.min(this.W - 40, p.x)); q.y = Math.max(-610, Math.min(BASE - 30, p.y)); this.aim(); }, key(x, y) { this.move(this.goal, { x: this.goal.x + x * 3, y: this.goal.y + y * 3 }); } });
+$('jerk').onclick = () => { use(hook); hook.goal.x = hook.goal.x > hook.W / 2 ? hook.W * .28 : hook.W * .72; hook.goal.y = -470; hook.aim(); done(hook); };
+$('asapp').onclick = () => { $('hz').value = 7; $('zeta').value = .9; $('pull').value = 37.5; $('jerk').click(); };
+
+/* 9. two-bone kinematics */
 const arm = { inv: true, sh: 40, el: -70, hand: null };
 const ik = figure('ik', 600, { bones() { return { O: { x: this.W * .34, y: 250 }, a: 165, b: 150 }; },
   solve() { const { O, a, b } = this.bones(), t = arm.t ??= { x: O.x + 170, y: O.y + 150 }, dx = t.x - O.x, dy = t.y - O.y, far = Math.hypot(dx, dy), d = Math.max(a - b + 1, Math.min(far, a + b - .5)), side = $('flip').checked ? -1 : 1;
@@ -328,7 +473,7 @@ const mode = inv => { arm.inv = inv; $('inv').setAttribute('aria-pressed', inv);
 $('inv').onclick = () => mode(true); $('fwd').onclick = () => mode(false);
 $('sh').oninput = e => { arm.sh = +e.target.value; }; $('el').oninput = e => { arm.el = +e.target.value; };
 
-/* 8. posing */
+/* 10. posing */
 let poseSeed = 37;
 const poser = figure('pose', 640, { posing: true, physics: true, ...dragging, sized() { this.fill(); },
   fill() { clear(); this.held.clear(); stand(build('person', poseSeed, 0, 0), this.W / 2, -50); this.trunk(); },
@@ -337,7 +482,7 @@ const poser = figure('pose', 640, { posing: true, physics: true, ...dragging, si
 $('trunk').onchange = () => { use(poser); poser.trunk(); };
 $('again').onclick = () => { poseSeed++; refill(poser); };
 
-/* 9. layers */
+/* 11. layers */
 let paintSeed = 58;
 const lay = figure('layers', 640, { posing: true, physics: true, sized() { this.fill(); }, fill() { clear(); stand(build('person', paintSeed, 0, 0), this.W / 2, -90); },
   draw(time) { const t = things[0], n = t.layers.length, a = $('apart').value / 100, dx = Math.min(128, (this.W - 250) / (n - 1)) * a; grainOn = $('speck').checked;
@@ -345,15 +490,7 @@ const lay = figure('layers', 640, { posing: true, physics: true, sized() { this.
     t.layers.forEach(([name, fn], i) => { const slot = (i - (n - 1) / 2) * dx, o = slot - a * (pt(t.bodies[home[name] ?? 0], 0, 30).x - mid); g.save(); g.translate(o, 0); fn(time); g.restore(); if (a > .75) { g.globalAlpha = (a - .75) * 4; text(name, this.W / 2 + slot, i % 2 ? -22 : -50, this); g.globalAlpha = 1; } }); grainOn = true; } });
 $('other').onclick = () => { paintSeed++; refill(lay); };
 
-/* ───────── loop: only figures on screen are alive ───────── */
-figs.forEach(f => eye.observe(f.c));
-let last = 0, acc = 0;
-function frame(now) {
-  requestAnimationFrame(frame); acc += Math.min(.05, (now - last) / 1000); last = now; const n = Math.floor(acc * 120); acc -= n / 120;
-  for (const f of figs) if (f.seen) { use(f); if (f.tick) for (let i = 0; i < n; i++) f.tick(1 / 120);
-    const d = f.c.width / f.W; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, f.c.width, f.c.height); g.setTransform(d, 0, 0, d, 0, f.physics ? f.c.height : 0); f.draw(now / 1000); done(f); }
-}
-requestAnimationFrame(frame);
+startWiki();
 }
 </script>
 </body>
